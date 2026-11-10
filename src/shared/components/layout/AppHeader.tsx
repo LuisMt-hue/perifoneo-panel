@@ -48,37 +48,50 @@ export function AppHeader() {
   const isActive = (to: string, end: boolean) => (end ? pathname === to : pathname.startsWith(to))
 
   return (
-    <header className="z-40 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-4">
-      <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMenuOpen(true)} aria-label="Abrir menú">
-        <HugeiconsIcon icon={Menu01Icon} />
-      </Button>
+    <header className="relative z-40 h-12 shrink-0 border-b bg-background">
+      {/* Izquierda (fuera del flujo): botón de menú en móvil + logo */}
+      <div className="absolute left-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5 sm:left-4">
+        <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMenuOpen(true)} aria-label="Abrir menú">
+          <HugeiconsIcon icon={Menu01Icon} />
+        </Button>
+        <NavLink to="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <HugeiconsIcon icon={Activity01Icon} className="size-4" />
+          </span>
+          <span className="hidden lg:inline">Perifoneo Tacna</span>
+        </NavLink>
+      </div>
 
-      <NavLink to="/" className="flex items-center gap-2 text-sm font-semibold">
-        <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <HugeiconsIcon icon={Activity01Icon} className="size-4" />
-        </span>
-        <span className="hidden sm:inline">Perifoneo Tacna</span>
-      </NavLink>
-
-      <nav className="ml-4 hidden items-center gap-1 md:flex">
-        {NAV_ITEMS.map(({ to, label, icon, end }) => (
-          <Button
-            key={to}
-            variant={isActive(to, end) ? "secondary" : "ghost"}
-            className={cn(!isActive(to, end) && "text-muted-foreground")}
-            render={<NavLink to={to} end={end} />}
-          >
-            <HugeiconsIcon icon={icon} />
-            {label}
-          </Button>
-        ))}
+      {/* Centro real respecto al ancho del header */}
+      <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-xl bg-muted/60 p-1 md:flex">
+        {NAV_ITEMS.map(({ to, label, icon, end }) => {
+          const active = isActive(to, end)
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors",
+                active
+                  ? "bg-background text-foreground shadow-xs ring-1 ring-border"
+                  : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+              )}
+            >
+              <HugeiconsIcon icon={icon} className={cn("size-3.5", active && "text-primary")} />
+              {label}
+            </NavLink>
+          )
+        })}
       </nav>
 
-      <div className="ml-auto">
+      {/* Derecha (fuera del flujo): menú de usuario */}
+      <div className="absolute right-3 top-1/2 -translate-y-1/2 sm:right-4">
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" className="gap-2" aria-label="Menú de usuario" />}>
             <HugeiconsIcon icon={UserIcon} />
-            <span className="hidden max-w-40 truncate sm:inline">{user?.nombre || user?.email || "Usuario"}</span>
+            <span className="hidden max-w-40 truncate lg:inline">{user?.nombre || user?.email || "Usuario"}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-52">
             <DropdownMenuGroup>
