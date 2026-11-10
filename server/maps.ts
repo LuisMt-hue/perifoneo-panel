@@ -5,8 +5,9 @@ import { horaPeruDe } from './util';
 import type { Punto, Viaje } from './queries';
 
 const TILE = 256;
-const W = 960;
-const H = 600;
+// 2:1 para llenar las celdas del informe (2 columnas x 2 filas por hoja)
+const W = 1280;
+const H = 640;
 const SUBS = ['a', 'b', 'c', 'd'];
 
 function deg2num(lat: number, lon: number, zoom: number): [number, number] {
@@ -35,7 +36,7 @@ async function getTile(z: number, x: number, y: number) {
   }
 }
 
-/** Mapa PNG 960x600 de un día: mañana azul, tarde naranja, inicio verde y fin rojo. */
+/** Mapa JPEG 1280x640 de un día: mañana azul, tarde naranja, inicio verde y fin rojo. */
 export async function renderMapaDia(puntos: Punto[], viajes: Viaje[], fecha: string): Promise<Buffer> {
   const out = createCanvas(W, H);
   const ctx = out.getContext('2d');
@@ -43,7 +44,7 @@ export async function renderMapaDia(puntos: Punto[], viajes: Viaje[], fecha: str
   ctx.fillRect(0, 0, W, H);
   if (puntos.length === 0) {
     badgeFecha(ctx, fecha);
-    return out.toBuffer('image/png');
+    return out.toBuffer('image/jpeg', 80);
   }
 
   let minLat = Math.min(...puntos.map((p) => p.lat));
@@ -93,7 +94,7 @@ export async function renderMapaDia(puntos: Punto[], viajes: Viaje[], fecha: str
   marcador(f, all[0], '#10b981');
   marcador(f, all[all.length - 1], '#ef4444');
 
-  // Recorte 16:10 centrado en el promedio de los puntos
+  // Recorte 2:1 centrado en el promedio de los puntos
   const aspect = W / H;
   let sx = 0, sy = 0, sw = full.width, sh = full.height;
   if (full.width / full.height > aspect) {
@@ -107,7 +108,7 @@ export async function renderMapaDia(puntos: Punto[], viajes: Viaje[], fecha: str
   }
   ctx.drawImage(full, sx, sy, sw, sh, 0, 0, W, H);
   badgeFecha(ctx, fecha);
-  return out.toBuffer('image/png');
+  return out.toBuffer('image/jpeg', 80);
 }
 
 function trazar(c: SKRSContext2D, pts: [number, number][], color: string, w: number) {
@@ -132,14 +133,14 @@ function marcador(c: SKRSContext2D, [x, y]: [number, number], color: string) {
 
 function badgeFecha(c: SKRSContext2D, fecha: string) {
   c.save();
-  c.font = 'bold 32px "Times New Roman", Times, serif';
+  c.font = 'bold 36px "Times New Roman", Times, serif';
   const w = c.measureText(fecha).width + 28;
   c.fillStyle = 'rgba(255,255,255,0.94)';
   c.beginPath();
-  c.roundRect(18, 18, w, 46, 8);
+  c.roundRect(18, 18, w, 52, 8);
   c.fill();
   c.fillStyle = '#0f172a';
   c.textBaseline = 'middle';
-  c.fillText(fecha, 32, 42);
+  c.fillText(fecha, 32, 45);
   c.restore();
 }

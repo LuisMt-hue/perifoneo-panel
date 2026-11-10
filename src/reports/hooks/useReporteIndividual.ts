@@ -43,19 +43,15 @@ export function useReporteIndividual() {
   const toggleDiaSeleccionado = (dayStr: string) => {
     setConfig((prev) => {
       const exists = prev.diasSeleccionados.includes(dayStr);
-      let nextList = exists
+      const nextList = exists
         ? prev.diasSeleccionados.filter((d) => d !== dayStr)
         : [...prev.diasSeleccionados, dayStr];
-      if (nextList.length > 6) {
-        nextList = nextList.slice(0, 6);
-      }
       return { ...prev, diasSeleccionados: nextList };
     });
   };
 
   const seleccionarTodosLosDias = () => {
-    const primeros6 = diasDisponibles.slice(0, 6).map((d) => d.dayStr);
-    setConfig((prev) => ({ ...prev, diasSeleccionados: primeros6 }));
+    setConfig((prev) => ({ ...prev, diasSeleccionados: diasDisponibles.map((d) => d.dayStr) }));
   };
 
   // El backend arma mapas y .docx; aquí solo se pide y se descarga
@@ -66,7 +62,7 @@ export function useReporteIndividual() {
     }
     const dias = diasDisponibles.filter((d) => d.selected).map((d) => d.dayStr);
     if (dias.length === 0) {
-      alert('Por favor selecciona al menos 1 día (máximo 6 para una hoja)');
+      alert('Por favor selecciona al menos 1 día');
       return;
     }
 

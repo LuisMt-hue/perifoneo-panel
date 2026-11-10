@@ -117,3 +117,12 @@ export function viajeValido(v: Viaje): boolean {
   const min = v.durMs / 60000;
   return km >= 0.25 && min >= 2 && v.avgKmh >= 1.5 && min / 60 <= 4.5;
 }
+
+/** Nombre del grupo de Traccar al que pertenece el dispositivo (o null). */
+export async function getNombreGrupo(deviceId: number): Promise<string | null> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    'SELECT g.name FROM tc_groups g JOIN tc_devices d ON d.groupid = g.id WHERE d.id = ?',
+    [deviceId],
+  );
+  return rows[0]?.name ?? null;
+}

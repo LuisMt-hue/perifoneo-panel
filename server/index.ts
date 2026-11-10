@@ -1,9 +1,10 @@
 import { config } from './config';
 import { puedeVerDispositivo } from './auth';
-import { getDispositivo } from './queries';
-import { datosDias, diasDisponibles } from './reports';
+import { getDispositivo, getNombreGrupo, type Dispositivo } from './queries';
+import { datosDias, datosPersona, diasDisponibles } from './reports';
 import { renderMapaDia } from './maps';
-import { generarDocx } from './docx';
+import { generarDocx, type PersonaInforme } from './docx';
+import { listarDispositivos, listarGrupos } from './traccar';
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,6 +24,73 @@ async function conLimite<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>):
   return out;
 }
 
+const docxResponse = (docx: Buffer, filename: string) =>
+  new Response(docx, {
+    headers: {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="${filename.replace(/[^A-Za-z0-9._-]/g, '_')}"`,
+    },
+  });
+
+async function apiGrupos(req: Request, url: URL): Promise<Response> {
+  const auth = req.headers.get('authorization');
+  const [grupos, dispositivos] = await Promise.all([listarGrupos(auth), listarDispositivos(auth)]);
+  if (!grupos || !dispositivos) return json({ error: 'No autorizado' }, 401);
+
+  // GET /api/reportes/grupos -> grupos con al menos un dispositivo
+  if (url.pathname === '/api/reportes/grupos') {
+    const cuenta = new Map<number, number>();
+    for (const d of dispositivos) if (d.groupId) cuenta.set(d.groupId, (cuenta.get(d.groupId) ?? 0) + 1);
+    return json(
+      grupos
+        .filter((g) => cuenta.has(g.id))
+        .map((g) => ({ id: g.id, name: g.name, personas: cuenta.get(g.id)! }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }
+
+  const groupId = Number(url.searchParams.get('groupId'));
+  const grupo = grupos.find((g) => g.id === groupId);
+  if (!grupo) return json({ error: 'Grupo no encontrado' }, 404);
+  const desde = url.searchParams.get('desde') ?? '';
+  const hasta = url.searchParams.get('hasta') ?? '';
+  if (!DAY_RE.test(desde) || !DAY_RE.test(hasta) || desde > hasta) return json({ error: 'Rango inválido' }, 400);
+  const miembros = dispositivos.filter((d) => d.groupId === groupId).sort((a, b) => a.name.localeCompare(b.name));
+
+  // GET /api/reportes/grupo/resumen -> una fila por persona (días, horas, km)
+  if (url.pathname === '/api/reportes/grupo/resumen') {
+    const personas = await conLimite(miembros, 4, async (d) => ({
+      id: d.id, name: d.name, uniqueId: d.uniqueId, phone: d.phone ?? '',
+      ...(await datosPersona(d.id, desde, hasta)).resumen,
+    }));
+    return json({ grupo: { id: grupo.id, name: grupo.name }, personas });
+  }
+
+  // GET /api/reportes/grupo/informe?...&excluir=1,2 -> .docx del grupo
+  if (url.pathname === '/api/reportes/grupo/informe') {
+    const excluir = new Set((url.searchParams.get('excluir') ?? '').split(',').filter(Boolean).map(Number));
+    const elegidos = miembros.filter((d) => !excluir.has(d.id));
+    const datos = (await conLimite(elegidos, 4, async (d) => ({ d, ...(await datosPersona(d.id, desde, hasta)) }))).filter(
+      (x) => x.datos.length > 0,
+    );
+    if (datos.length === 0) return json({ error: 'Ninguna persona tiene actividad en el periodo' }, 400);
+
+    // Todos los mapas del grupo, con a lo sumo 4 renders a la vez
+    const trabajos = datos.flatMap((x, k) => x.datos.map((dia, j) => ({ k, j, dia })));
+    const imagenes = await conLimite(trabajos, 4, (t) => renderMapaDia(t.dia.puntos, t.dia.viajes, t.dia.item.date));
+    const personas: PersonaInforme[] = datos.map((x) => ({
+      device: { id: x.d.id, name: x.d.name, uniqueId: x.d.uniqueId, phone: x.d.phone ?? '', model: x.d.model ?? '' } as Dispositivo,
+      dias: x.datos.map((dia) => dia.item),
+      mapas: [],
+    }));
+    trabajos.forEach((t, i) => (personas[t.k].mapas[t.j] = imagenes[i]));
+
+    const docx = await generarDocx(grupo.name, desde, hasta, personas);
+    return docxResponse(docx, `Informe_Grupo_${grupo.name}_${desde}.docx`);
+  }
+  return json({ error: 'No encontrado' }, 404);
+}
+
 async function apiReportes(req: Request, url: URL): Promise<Response> {
   const deviceId = Number(url.searchParams.get('deviceId'));
   if (!Number.isInteger(deviceId) || deviceId <= 0) return json({ error: 'deviceId inválido' }, 400);
@@ -39,21 +107,18 @@ async function apiReportes(req: Request, url: URL): Promise<Response> {
   // GET /api/reportes/individual?deviceId=&dias=2026-10-24,2026-10-25  -> .docx
   if (url.pathname === '/api/reportes/individual') {
     const dias = (url.searchParams.get('dias') ?? '').split(',').filter(Boolean);
-    if (dias.length === 0 || dias.length > 6 || !dias.every((d) => DAY_RE.test(d))) {
-      return json({ error: 'Indica entre 1 y 6 días (YYYY-MM-DD)' }, 400);
+    if (dias.length === 0 || dias.length > 62 || !dias.every((d) => DAY_RE.test(d))) {
+      return json({ error: 'Indica entre 1 y 62 días (YYYY-MM-DD)' }, 400);
     }
     const device = await getDispositivo(deviceId);
     if (!device) return json({ error: 'Dispositivo no encontrado' }, 404);
 
     const datos = await datosDias(deviceId, dias);
     const mapas = await conLimite(datos, 3, (d) => renderMapaDia(d.puntos, d.viajes, d.item.date));
-    const docx = await generarDocx(device, datos.map((d) => d.item), mapas);
-    return new Response(docx, {
-      headers: {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'Content-Disposition': `attachment; filename="Informe_Perifoneo_${device.uniqueId}_${datos[0].item.dayStr}.docx"`,
-      },
-    });
+    const zona = (await getNombreGrupo(deviceId)) ?? config.zonaDefecto;
+    const items = datos.map((d) => d.item);
+    const docx = await generarDocx(zona, items[0].dayStr, items[items.length - 1].dayStr, [{ device, dias: items, mapas }]);
+    return docxResponse(docx, `Informe_Perifoneo_${device.uniqueId}_${items[0].dayStr}.docx`);
   }
   return json({ error: 'No encontrado' }, 404);
 }
@@ -94,6 +159,7 @@ const server = Bun.serve<WsData>({
         const ok = srv.upgrade(req, { data: { queue: [], path: url.pathname + url.search, cookie: req.headers.get('cookie') } });
         return ok ? undefined : new Response('Upgrade fallido', { status: 400 });
       }
+      if (url.pathname === '/api/reportes/grupos' || url.pathname.startsWith('/api/reportes/grupo/')) return await apiGrupos(req, url);
       if (url.pathname.startsWith('/api/reportes/')) return await apiReportes(req, url);
       if (url.pathname.startsWith('/api/')) return await proxyTraccar(req, url);
       return await estatico(url.pathname);

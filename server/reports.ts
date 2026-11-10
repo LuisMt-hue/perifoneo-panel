@@ -78,16 +78,38 @@ export interface DiaParaMapa {
   viajes: Viaje[];
 }
 
+function armarDia(d: string, pts: Punto[], porDia: Map<string, Viaje[]>, selected = true): DiaParaMapa {
+  const ini = inicioDia(d);
+  return {
+    item: itemDia(d, porDia.get(d) ?? [], selected),
+    puntos: pts.filter((p) => p.t >= ini && p.t < ini + DAY),
+    viajes: porDia.get(d) ?? [],
+  };
+}
+
 /** Datos de los días pedidos con UNA sola consulta a la BD. */
 export async function datosDias(deviceId: number, dias: string[]): Promise<DiaParaMapa[]> {
   const orden = [...dias].sort();
   const { pts, porDia } = await viajesPorDia(deviceId, orden[0], orden[orden.length - 1]);
-  return orden.map((d) => {
-    const ini = inicioDia(d);
-    return {
-      item: itemDia(d, porDia.get(d) ?? [], true),
-      puntos: pts.filter((p) => p.t >= ini && p.t < ini + DAY),
-      viajes: porDia.get(d) ?? [],
-    };
-  });
+  return orden.map((d) => armarDia(d, pts, porDia));
+}
+
+export interface ResumenPersona {
+  dias: number;   // días con actividad incluidos en el informe
+  horas: number;
+  km: number;
+  diasElegidos: string[]; // YYYY-MM-DD
+}
+
+/** Informe de grupo: de cada persona entran TODOS los días con actividad del periodo. */
+export async function datosPersona(deviceId: number, desde: string, hasta: string) {
+  const { pts, porDia } = await viajesPorDia(deviceId, desde, hasta);
+  const elegidos = [...porDia.keys()].sort().map((d) => armarDia(d, pts, porDia));
+  const resumen: ResumenPersona = {
+    dias: elegidos.length,
+    horas: r1(elegidos.reduce((a, d) => a + d.item.totalHours, 0)),
+    km: r1(elegidos.reduce((a, d) => a + d.item.totalKm, 0)),
+    diasElegidos: elegidos.map((d) => d.item.dayStr),
+  };
+  return { resumen, datos: elegidos };
 }

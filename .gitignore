@@ -31,3 +31,24 @@ dist-ssr
 # Dumps de base de datos
 db/init/*.sql*
 .cache
+
+# Respaldos y dumps de base de datos
+*.sql
+*.sql.gz
+*.dump
+backups/
+
+# Pruebas locales (scripts con tokens, mapas e informes generados)
+pruebas/
+
+# Credenciales y archivos personales
+ublockdns-account.txt
+
+# Informes Word generados y bloqueos de LibreOffice/Word
+/formato_reporte.docx
+~$*.docx
+.~lock.*#
+
+# Claude Code: worktrees y ajustes locales
+.claude/worktrees/
+.claude/settings.local.json
