@@ -67,7 +67,7 @@ export const LiveMapGeofenceLayer: React.FC<LiveMapGeofenceLayerProps> = ({
             >
               <Popup>
                 <div className="text-xs font-semibold">
-                  <span className="text-zinc-900 dark:text-zinc-100 font-bold">
+                  <span className="font-bold">
                     Zona: {nombreZona}
                   </span>
                 </div>

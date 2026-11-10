@@ -4,6 +4,8 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './shared/context/AuthContext';
 import { ThemeProvider } from './shared/context/ThemeContext';
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 import App from './App';
 import './index.css';
 
@@ -38,11 +40,11 @@ ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
+        <TooltipProvider><AuthProvider>
           <BrowserRouter>
             <App />
           </BrowserRouter>
-        </AuthProvider>
+        </AuthProvider><Toaster richColors position="top-right" /></TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
   </React.StrictMode>

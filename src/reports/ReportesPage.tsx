@@ -1,15 +1,42 @@
 import React, { useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  FileText,
-  Calendar,
-  User,
-  Download,
-  CheckCircle2,
-  Loader2,
-  Sparkles,
-  Info,
-} from 'lucide-react';
+  Calendar03Icon,
+  CheckmarkCircle02Icon,
+  Download01Icon,
+  File02Icon,
+  InformationCircleIcon,
+  Loading03Icon,
+  SparklesIcon,
+  UserIcon,
+} from '@hugeicons/core-free-icons';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DateRangePicker } from '@/components/date-range-picker';
+import { PageHeader } from '@/components/page-header';
+import { SearchInput } from '@/components/search-input';
+import { cn } from '@/lib/utils';
 import { useReporteIndividual } from './hooks/useReporteIndividual';
+
+const MAX_DIAS_INFORME = 6;
+
+const EmptyMessage: React.FC<{ icon?: boolean; loading?: boolean; children: React.ReactNode }> = ({
+  icon,
+  loading,
+  children,
+}) => (
+  <div className="flex flex-col items-center gap-2 py-12 text-center text-xs text-muted-foreground">
+    {loading && <HugeiconsIcon icon={Loading03Icon} className="size-6 animate-spin text-primary" />}
+    {icon && <HugeiconsIcon icon={InformationCircleIcon} className="size-6" />}
+    <span>{children}</span>
+  </div>
+);
 
 export const ReportesPage: React.FC = () => {
   const {
@@ -29,280 +56,218 @@ export const ReportesPage: React.FC = () => {
   const [busqueda, setBusqueda] = useState('');
 
   const dispFiltrados = dispositivos.filter(
-    (d) =>
-      d.name.toLowerCase().includes(busqueda.toLowerCase()) ||
-      d.uniqueId.includes(busqueda)
+    (d) => d.name.toLowerCase().includes(busqueda.toLowerCase()) || d.uniqueId.includes(busqueda)
   );
-
   const selectedDevice = dispositivos.find((d) => d.id === config.deviceId);
 
+  const horasSeleccionadas =
+    Math.round(
+      diasDisponibles
+        .filter((d) => config.diasSeleccionados.includes(d.dayStr))
+        .reduce((acc, d) => acc + d.totalHours, 0) * 10
+    ) / 10;
+
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-zinc-50 overflow-y-auto">
-      {/* Header del módulo estilo Apple UI */}
-      <div className="border-b border-zinc-200/80 bg-white/80 backdrop-blur-md px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-20">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
-              <FileText size={18} />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-zinc-900 tracking-tight">
-                Módulo de Reportes Oficiales
-              </h1>
-              <p className="text-xs text-zinc-500">
-                Generador de informes de perifoneo con fotos de recorridos por día y auditoría anti-engaño
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Botón de Generar y Descargar */}
-        <div className="flex items-center gap-3">
-          {progresoMsg && (
-            <div className="flex items-center gap-2 text-xs text-blue-600 font-medium animate-pulse">
-              <Loader2 size={14} className="animate-spin" />
-              <span>{progresoMsg}</span>
-            </div>
-          )}
-          <button
-            onClick={generarReporteDocx}
-            disabled={generando || !config.deviceId || config.diasSeleccionados.length === 0}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            {generando ? (
-              <>
-                <Loader2 size={15} className="animate-spin" />
-                <span>Generando Informe...</span>
-              </>
-            ) : (
-              <>
-                <Download size={15} />
-                <span>Descargar Informe Word (.docx)</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      <div className="p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Columna Izquierda: Configuración del Reporte */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Tarjeta 1: Selección de Persona */}
-          <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-3">
-              <label className="text-xs font-bold text-zinc-900 uppercase tracking-wider flex items-center gap-1.5">
-                <User size={14} className="text-blue-600" />
-                1. Seleccionar Perifoneador
-              </label>
-              {selectedDevice && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium border border-blue-200">
-                  ID: {selectedDevice.uniqueId}
+    <div className="h-full overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 sm:gap-6">
+        <PageHeader
+          icon={File02Icon}
+          title="Reportes oficiales"
+          description="Generador de informes de perifoneo con fotos de recorridos por día y auditoría anti-engaño."
+          actions={
+            <div className="flex items-center gap-3">
+              {progresoMsg && (
+                <span className="flex animate-pulse items-center gap-2 text-xs font-medium text-primary">
+                  <HugeiconsIcon icon={Loading03Icon} className="size-3.5 animate-spin" />
+                  {progresoMsg}
                 </span>
               )}
+              <Button
+                onClick={generarReporteDocx}
+                disabled={generando || !config.deviceId || config.diasSeleccionados.length === 0}
+              >
+                <HugeiconsIcon icon={generando ? Loading03Icon : Download01Icon} className={generando ? 'animate-spin' : ''} />
+                {generando ? 'Generando informe...' : 'Descargar informe Word (.docx)'}
+              </Button>
             </div>
+          }
+        />
 
-            <input
-              type="text"
-              placeholder="Buscar por nombre o DNI..."
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              className="w-full text-xs px-3 py-2 rounded-xl border border-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 mb-2"
-            />
-
-            <div className="max-h-48 overflow-y-auto divide-y divide-zinc-100 border border-zinc-100 rounded-xl">
-              {cargandoDispositivos ? (
-                <div className="p-4 text-center text-xs text-zinc-400">Cargando personal...</div>
-              ) : dispFiltrados.length === 0 ? (
-                <div className="p-4 text-center text-xs text-zinc-400">No se encontraron perifoneadores</div>
-              ) : (
-                dispFiltrados.map((d) => {
-                  const isSelected = config.deviceId === d.id;
-                  return (
-                    <button
-                      key={d.id}
-                      onClick={() => setConfig((prev) => ({ ...prev, deviceId: d.id, diasSeleccionados: [] }))}
-                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between transition-colors cursor-pointer ${
-                        isSelected ? 'bg-blue-50 text-blue-900 font-semibold' : 'hover:bg-zinc-50 text-zinc-700'
-                      }`}
-                    >
-                      <div className="truncate mr-2">
-                        <p className="truncate font-medium">{d.name}</p>
-                        <p className="text-[10px] text-zinc-400">DNI: {d.uniqueId} | Tel: {d.phone || 'S/N'}</p>
-                      </div>
-                      {isSelected && <CheckCircle2 size={14} className="text-blue-600 shrink-0" />}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* Tarjeta 2: Selección de Rango de Fechas */}
-          <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-xs">
-            <label className="text-xs font-bold text-zinc-900 uppercase tracking-wider flex items-center gap-1.5 mb-3">
-              <Calendar size={14} className="text-blue-600" />
-              2. Periodo a Consultar
-            </label>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <span className="text-[11px] text-zinc-500 mb-1 block">Desde</span>
-                <input
-                  type="date"
-                  value={config.fechaInicio}
-                  onChange={(e) => setConfig((prev) => ({ ...prev, fechaInicio: e.target.value }))}
-                  className="w-full text-xs px-3 py-2 rounded-xl border border-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <span className="text-[11px] text-zinc-500 mb-1 block">Hasta</span>
-                <input
-                  type="date"
-                  value={config.fechaFin}
-                  onChange={(e) => setConfig((prev) => ({ ...prev, fechaFin: e.target.value }))}
-                  className="w-full text-xs px-3 py-2 rounded-xl border border-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Tarjeta 3: Configuración Anti-Engaño Informativa */}
-          <div className="bg-linear-to-br from-blue-500/5 to-indigo-500/5 rounded-2xl border border-blue-200/60 p-4">
-            <div className="flex items-center gap-2 mb-1.5">
-              <Sparkles size={14} className="text-blue-600" />
-              <span className="text-xs font-bold text-blue-900">Auditoría Anti-Engaño Activa</span>
-            </div>
-            <p className="text-[11px] text-zinc-600 leading-relaxed">
-              El motor matemático descarta automáticamente pausas ficticias con GPS encendido, viajes menores a 250m o
-              velocidades promedio menores a 1.5 km/h para asegurar horas computadas reales.
-            </p>
-          </div>
-        </div>
-
-        {/* Columna Derecha: Selección de Días y Vista Previa */}
-        <div className="lg:col-span-7 space-y-5">
-          <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-xs font-bold text-zinc-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-blue-600" />
-                  3. Días Trabajados a Incluir en el Informe
-                </h2>
-                <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Selecciona exactamente hasta 6 días para que entren uniformemente en la hoja
-                </p>
-              </div>
-
-              {diasDisponibles.length > 0 && (
-                <button
-                  onClick={seleccionarTodosLosDias}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-semibold px-2.5 py-1 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
-                >
-                  Primeros 6
-                </button>
-              )}
-            </div>
-
-            {/* Lista de Días */}
-            {!config.deviceId ? (
-              <div className="py-12 text-center text-zinc-400 text-xs flex flex-col items-center gap-2">
-                <Info size={24} className="text-zinc-300" />
-                <span>Selecciona un perifoneador en el panel izquierdo para cargar sus días</span>
-              </div>
-            ) : cargandoViajes ? (
-              <div className="py-12 text-center text-zinc-500 text-xs flex flex-col items-center gap-2">
-                <Loader2 size={24} className="animate-spin text-blue-600" />
-                <span>Consultando historial y calculando recorridos válidos...</span>
-              </div>
-            ) : diasDisponibles.length === 0 ? (
-              <div className="py-12 text-center text-zinc-400 text-xs">
-                No se registraron viajes válidos en el rango de fechas seleccionado.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] text-zinc-400 px-3 pb-1 border-b border-zinc-100">
-                  <span>Día</span>
-                  <span>Mañana (00–12h)</span>
-                  <span>Tarde (12–24h)</span>
-                  <span>Total Día</span>
-                </div>
-
-                {diasDisponibles.map((dia) => {
-                  const isChecked = config.diasSeleccionados.includes(dia.dayStr);
-                  return (
-                    <div
-                      key={dia.dayStr}
-                      onClick={() => toggleDiaSeleccionado(dia.dayStr)}
-                      className={`p-3 rounded-xl border text-xs flex items-center justify-between transition-all cursor-pointer ${
-                        isChecked
-                          ? 'border-blue-500 bg-blue-50/50 shadow-2xs'
-                          : 'border-zinc-200/80 hover:border-zinc-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => {}}
-                          className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4"
-                        />
-                        <div>
-                          <p className="font-bold text-zinc-900">{dia.date}</p>
-                          <p className="text-[10px] text-zinc-400">{dia.dayStr}</p>
-                        </div>
-                      </div>
-
-                      {/* Mañana */}
-                      <div className="text-center">
-                        <span className="text-[11px] font-medium text-blue-700">
-                          {dia.manana.active ? `${dia.manana.interval}` : '-'}
-                        </span>
-                        <p className="text-[10px] text-zinc-400">
-                          {dia.manana.active ? `${dia.manana.hours}h | ${dia.manana.km}km` : 'Sin actividad'}
-                        </p>
-                      </div>
-
-                      {/* Tarde */}
-                      <div className="text-center">
-                        <span className="text-[11px] font-medium text-amber-700">
-                          {dia.tarde.active ? `${dia.tarde.interval}` : '-'}
-                        </span>
-                        <p className="text-[10px] text-zinc-400">
-                          {dia.tarde.active ? `${dia.tarde.hours}h | ${dia.tarde.km}km` : 'Sin actividad'}
-                        </p>
-                      </div>
-
-                      {/* Total */}
-                      <div className="text-right">
-                        <span className="font-bold text-zinc-900">{dia.totalHours} h</span>
-                        <p className="text-[10px] text-zinc-500">{dia.totalKm} km</p>
-                      </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="flex flex-col gap-5 lg:col-span-5">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-1.5 text-xs uppercase tracking-wider">
+                  <HugeiconsIcon icon={UserIcon} className="size-3.5 text-primary" />
+                  1. Seleccionar perifoneador
+                </CardTitle>
+                {selectedDevice && (
+                  <CardAction>
+                    <Badge variant="secondary">ID: {selectedDevice.uniqueId}</Badge>
+                  </CardAction>
+                )}
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre o DNI..." />
+                <ScrollArea className="h-48 rounded-md border">
+                  {cargandoDispositivos ? (
+                    <div className="flex flex-col gap-1.5 p-2">
+                      {Array.from({ length: 4 }).map((_, i) => (
+                        <Skeleton key={i} className="h-9 w-full" />
+                      ))}
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  ) : dispFiltrados.length === 0 ? (
+                    <EmptyMessage>No se encontraron perifoneadores</EmptyMessage>
+                  ) : (
+                    <div className="divide-y">
+                      {dispFiltrados.map((d) => {
+                        const isSelected = config.deviceId === d.id;
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => setConfig((prev) => ({ ...prev, deviceId: d.id, diasSeleccionados: [] }))}
+                            className={cn(
+                              'flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-muted/60',
+                              isSelected && 'bg-primary/10 font-semibold hover:bg-primary/10'
+                            )}
+                          >
+                            <div className="mr-2 min-w-0">
+                              <p className="truncate font-medium">{d.name}</p>
+                              <p className="text-2xs text-muted-foreground">
+                                DNI: {d.uniqueId} | Tel: {d.phone || 'S/N'}
+                              </p>
+                            </div>
+                            {isSelected && <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-3.5 shrink-0 text-primary" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
 
-            {/* Resumen del reporte a generar */}
-            {config.diasSeleccionados.length > 0 && (
-              <div className="mt-5 pt-4 border-t border-zinc-100 flex items-center justify-between text-xs">
-                <div>
-                  <span className="text-zinc-500">Días seleccionados para el Word:</span>{' '}
-                  <span className="font-bold text-zinc-900">{config.diasSeleccionados.length} / 6</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-zinc-500">Horas Totales:</span>{' '}
-                  <span className="font-bold text-blue-600">
-                    {Math.round(
-                      diasDisponibles
-                        .filter((d) => config.diasSeleccionados.includes(d.dayStr))
-                        .reduce((acc, d) => acc + d.totalHours, 0) * 10
-                    ) / 10}{' '}
-                    h
-                  </span>
-                </div>
-              </div>
-            )}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-1.5 text-xs uppercase tracking-wider">
+                  <HugeiconsIcon icon={Calendar03Icon} className="size-3.5 text-primary" />
+                  2. Periodo a consultar
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <DateRangePicker
+                  className="w-full justify-start"
+                  desde={config.fechaInicio}
+                  hasta={config.fechaFin}
+                  onCambio={({ desde, hasta }) => setConfig((prev) => ({ ...prev, fechaInicio: desde, fechaFin: hasta }))}
+                />
+              </CardContent>
+            </Card>
+
+            <Alert>
+              <HugeiconsIcon icon={SparklesIcon} />
+              <AlertTitle>Auditoría anti-engaño activa</AlertTitle>
+              <AlertDescription>
+                El motor matemático descarta automáticamente pausas ficticias con GPS encendido, viajes menores a 250 m o
+                velocidades promedio menores a 1.5 km/h para asegurar horas computadas reales.
+              </AlertDescription>
+            </Alert>
+          </div>
+
+          <div className="lg:col-span-7">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-1.5 text-xs uppercase tracking-wider">
+                  <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-3.5 text-primary" />
+                  3. Días trabajados a incluir en el informe
+                </CardTitle>
+                <CardDescription>
+                  Selecciona exactamente hasta {MAX_DIAS_INFORME} días para que entren uniformemente en la hoja
+                </CardDescription>
+                {diasDisponibles.length > 0 && (
+                  <CardAction>
+                    <Button variant="ghost" size="sm" onClick={seleccionarTodosLosDias}>
+                      Primeros {MAX_DIAS_INFORME}
+                    </Button>
+                  </CardAction>
+                )}
+              </CardHeader>
+
+              <CardContent>
+                {!config.deviceId ? (
+                  <EmptyMessage icon>Selecciona un perifoneador en el panel izquierdo para cargar sus días</EmptyMessage>
+                ) : cargandoViajes ? (
+                  <EmptyMessage loading>Consultando historial y calculando recorridos válidos...</EmptyMessage>
+                ) : diasDisponibles.length === 0 ? (
+                  <EmptyMessage>No se registraron viajes válidos en el rango de fechas seleccionado.</EmptyMessage>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-8" />
+                        <TableHead>Día</TableHead>
+                        <TableHead>Mañana (00–12h)</TableHead>
+                        <TableHead>Tarde (12–24h)</TableHead>
+                        <TableHead className="text-right">Total día</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {diasDisponibles.map((dia) => {
+                        const isChecked = config.diasSeleccionados.includes(dia.dayStr);
+                        return (
+                          <TableRow
+                            key={dia.dayStr}
+                            data-state={isChecked ? 'selected' : undefined}
+                            className="cursor-pointer"
+                            onClick={() => toggleDiaSeleccionado(dia.dayStr)}
+                          >
+                            <TableCell>
+                              <Checkbox checked={isChecked} aria-label={`Incluir ${dia.dayStr}`} />
+                            </TableCell>
+                            <TableCell>
+                              <p className="font-bold">{dia.date}</p>
+                              <p className="text-2xs text-muted-foreground">{dia.dayStr}</p>
+                            </TableCell>
+                            <TableCell>
+                              <p className="font-medium text-primary">{dia.manana.active ? dia.manana.interval : '-'}</p>
+                              <p className="text-2xs text-muted-foreground">
+                                {dia.manana.active ? `${dia.manana.hours}h | ${dia.manana.km}km` : 'Sin actividad'}
+                              </p>
+                            </TableCell>
+                            <TableCell>
+                              <p className="font-medium text-warning">{dia.tarde.active ? dia.tarde.interval : '-'}</p>
+                              <p className="text-2xs text-muted-foreground">
+                                {dia.tarde.active ? `${dia.tarde.hours}h | ${dia.tarde.km}km` : 'Sin actividad'}
+                              </p>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <p className="font-bold">{dia.totalHours} h</p>
+                              <p className="text-2xs text-muted-foreground">{dia.totalKm} km</p>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+
+              {config.diasSeleccionados.length > 0 && (
+                <CardFooter className="justify-between border-t text-xs">
+                  <div>
+                    <span className="text-muted-foreground">Días seleccionados para el Word:</span>{' '}
+                    <span className="font-bold">
+                      {config.diasSeleccionados.length} / {MAX_DIAS_INFORME}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Horas totales:</span>{' '}
+                    <span className="font-bold text-primary">{horasSeleccionadas} h</span>
+                  </div>
+                </CardFooter>
+              )}
+            </Card>
           </div>
         </div>
       </div>

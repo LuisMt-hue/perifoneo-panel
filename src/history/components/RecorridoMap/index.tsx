@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
-import { Loader2 } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Loading03Icon } from '@hugeicons/core-free-icons';
 import MapaBase, { CENTRO_TACNA } from '../../../shared/components/map/MapaBase';
 import CapaSectores from '../../../shared/components/map/CapaSectores';
 import RutaBicolor from '../../../shared/components/map/RutaBicolor';
@@ -47,8 +48,8 @@ export const RecorridoMap: React.FC<RecorridoMapProps> = ({
         {posicionActual && posicionActual.lat != null && (
           <Marker position={[posicionActual.lat, posicionActual.lon]}>
             <Popup>
-              <div className="text-xs text-zinc-800 dark:text-zinc-200">
-                <p className="font-bold border-b border-zinc-200 dark:border-zinc-700 pb-1">Hora</p>
+              <div className="text-xs">
+                <p className="border-b pb-1 font-bold">Hora</p>
                 <p className="font-mono">{formatearHora(posicionActual.device_time)}</p>
               </div>
             </Popup>
@@ -57,16 +58,16 @@ export const RecorridoMap: React.FC<RecorridoMapProps> = ({
       </MapaBase>
 
       {!cargandoRuta && puntos.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-zinc-950/50 pointer-events-none">
-          <p className="text-[13px] font-medium text-zinc-600 dark:text-zinc-300 bg-white/95 dark:bg-zinc-900/95 px-4 py-2 rounded-xl shadow-xs">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/50">
+          <p className="rounded-lg border bg-card px-4 py-2 text-xs font-medium text-muted-foreground shadow-xs">
             Sin datos GPS para este rango
           </p>
         </div>
       )}
 
       {cargandoRuta && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/40 dark:bg-zinc-950/40 pointer-events-none">
-          <Loader2 size={28} className="animate-spin text-[#155BD0]" />
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/40">
+          <HugeiconsIcon icon={Loading03Icon} className="size-7 animate-spin text-primary" />
         </div>
       )}
     </div>

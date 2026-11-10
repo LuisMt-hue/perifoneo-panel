@@ -15,21 +15,21 @@ export const LiveMarker: React.FC<LiveMarkerProps> = ({ device, isSelected, onSe
   const icon = useMemo(() => {
     const { estado, rumbo, enMovimiento } = device;
 
-    let colorBg = 'bg-zinc-400';
-    let ringColor = 'ring-zinc-400/40';
-    let pingColor = 'bg-zinc-400';
+    let colorBg = 'bg-muted-foreground';
+    let ringColor = 'ring-muted-foreground/40';
+    let pingColor = 'bg-muted-foreground';
 
     if (estado === 'ACTIVO') {
-      colorBg = 'bg-emerald-500';
-      ringColor = 'ring-emerald-500/50';
-      pingColor = 'bg-emerald-400';
+      colorBg = 'bg-success';
+      ringColor = 'ring-success/50';
+      pingColor = 'bg-success';
     } else if (estado === 'DETENIDO') {
-      colorBg = 'bg-amber-500';
-      ringColor = 'ring-amber-500/50';
-      pingColor = 'bg-amber-400';
+      colorBg = 'bg-warning';
+      ringColor = 'ring-warning/50';
+      pingColor = 'bg-warning';
     }
 
-    const selectedRing = isSelected ? 'ring-4 ring-blue-500 shadow-lg scale-110' : 'ring-2';
+    const selectedRing = isSelected ? 'ring-4 ring-primary shadow-lg scale-110' : 'ring-2';
 
     // Si está en movimiento, dibujamos una flecha con rumbo de orientación
     const innerContent = enMovimiento
@@ -70,16 +70,16 @@ export const LiveMarker: React.FC<LiveMarkerProps> = ({ device, isSelected, onSe
       }}
     >
       <Tooltip direction="top" offset={[0, -12]} opacity={0.95}>
-        <div className="text-[12px] font-medium px-1 py-0.5 text-zinc-900 dark:text-zinc-100 flex flex-col gap-0.5">
+        <div className="flex flex-col gap-0.5 px-1 py-0.5 text-xs font-medium text-popover-foreground">
           <div className="flex items-center gap-1.5 font-semibold">
             <span>{device.conductor || device.name}</span>
             {device.placa && (
-              <span className="text-[9.5px] font-mono px-1 py-0.2 rounded bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+              <span className="rounded bg-muted px-1 font-mono text-3xs text-muted-foreground">
                 {device.placa}
               </span>
             )}
           </div>
-          <span className="text-[10.5px] text-zinc-500 dark:text-zinc-400 font-mono">
+          <span className="font-mono text-2xs text-muted-foreground">
             {device.velocidadKmh} km/h
           </span>
         </div>

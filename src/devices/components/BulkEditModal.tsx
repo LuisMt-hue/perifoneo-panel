@@ -1,7 +1,15 @@
-import React, { useMemo, useState } from 'react';
-import { X, Check, Loader2, Layers } from 'lucide-react';
+import React, { useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Loading03Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Progress } from '@/components/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchSelect } from '@/components/search-select';
 import type { TraccarGeofence, TraccarGroup } from '../../live/types';
-import SearchSelectCombobox from '../../shared/components/ui/SearchSelectCombobox';
+import { useDeviceOptions } from './DeviceFormFields';
 
 type CampoEditable = 'base' | 'sector' | 'groupId';
 
@@ -35,19 +43,9 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
   const [campo, setCampo] = useState<CampoEditable>('base');
   const [valor, setValor] = useState('');
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
-
-  const opcionesGrupo = useMemo(() => groups.map((g) => ({ value: String(g.id), label: g.name })), [groups]);
-  const opcionesSector = useMemo(() => geofences.map((g) => ({ value: g.name, label: g.name })), [geofences]);
-  const opcionesBase = useMemo(() => basesConocidas.map((b) => ({ value: b, label: b })), [basesConocidas]);
-
-  if (!isOpen) return null;
+  const { opcionesGrupo, opcionesSector, opcionesBase } = useDeviceOptions(groups, geofences, basesConocidas);
 
   const isExecuting = progreso !== null;
-
-  const handleCampoChange = (nuevo: CampoEditable) => {
-    setCampo(nuevo);
-    setValor('');
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,64 +59,47 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="w-full sm:max-w-md bg-white dark:bg-zinc-900 rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 overflow-hidden border border-zinc-200/80 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 max-h-[85vh] sm:max-h-none overflow-y-auto animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-150">
-        <div className="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-              <Layers size={18} />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Editar en Masa ({totalSeleccionados} dispositivos)
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Aplica el mismo valor a los dispositivos seleccionados
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={isExecuting}
-            onClick={onClose}
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-          >
-            <X size={16} />
-          </button>
-        </div>
+    <Dialog open={isOpen} onOpenChange={(o) => !o && !isExecuting && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>Editar en masa ({totalSeleccionados} dispositivos)</DialogTitle>
+            <DialogDescription>Aplica el mismo valor a los dispositivos seleccionados.</DialogDescription>
+          </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {errorLocal && (
-            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
-              {errorLocal}
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{errorLocal}</AlertDescription>
+            </Alert>
           )}
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
-              Campo a modificar
-            </label>
-            <select
+          <Field>
+            <FieldLabel>Campo a modificar</FieldLabel>
+            <Select
               value={campo}
               disabled={isExecuting}
-              onChange={(e) => handleCampoChange(e.target.value as CampoEditable)}
-              className="w-full h-10 px-3.5 text-sm bg-zinc-50 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#155BD0]/20 focus:border-[#155BD0] cursor-pointer"
+              onValueChange={(v) => {
+                setCampo(v as CampoEditable);
+                setValor('');
+              }}
             >
-              {CAMPOS.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CAMPOS.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
-              Nuevo valor para los {totalSeleccionados} dispositivos
-            </label>
-
+          <Field>
+            <FieldLabel>Nuevo valor para los {totalSeleccionados} dispositivos</FieldLabel>
             {campo === 'base' && (
-              <SearchSelectCombobox
+              <SearchSelect
                 options={opcionesBase}
                 value={valor}
                 onChange={setValor}
@@ -128,9 +109,8 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
                 disabled={isExecuting}
               />
             )}
-
             {campo === 'sector' && (
-              <SearchSelectCombobox
+              <SearchSelect
                 options={opcionesSector}
                 value={valor}
                 onChange={setValor}
@@ -140,9 +120,8 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
                 disabled={isExecuting}
               />
             )}
-
             {campo === 'groupId' && (
-              <SearchSelectCombobox
+              <SearchSelect
                 options={opcionesGrupo}
                 value={valor}
                 onChange={setValor}
@@ -152,50 +131,35 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
                 disabled={isExecuting}
               />
             )}
-          </div>
+          </Field>
 
           {progreso && (
-            <div className="p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200/60 dark:border-purple-800/60">
-              <div className="flex items-center justify-between text-xs font-semibold text-purple-700 dark:text-purple-300 mb-1.5">
+            <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/50 p-3">
+              <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="flex items-center gap-2">
-                  <Loader2 size={14} className="animate-spin text-purple-600" />
-                  <span>Actualizando en lote...</span>
+                  <HugeiconsIcon icon={Loading03Icon} className="size-3.5 animate-spin text-primary" />
+                  Actualizando en lote...
                 </span>
                 <span className="font-mono">
                   {progreso.actual} / {progreso.total}
                 </span>
               </div>
-              <div className="w-full h-2 bg-purple-200/60 dark:bg-purple-900/60 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-purple-600 transition-all duration-200"
-                  style={{ width: `${(progreso.actual / progreso.total) * 100}%` }}
-                />
-              </div>
+              <Progress value={(progreso.actual / progreso.total) * 100} />
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-3">
-            <button
-              type="button"
-              disabled={isExecuting}
-              onClick={onClose}
-              className="h-10 flex items-center gap-1.5 px-4 text-sm font-semibold rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            >
-              <X size={14} />
-              <span>Cancelar</span>
-            </button>
-            <button
-              type="submit"
-              disabled={isExecuting}
-              className="h-10 flex items-center gap-2 px-5 text-sm font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-sm disabled:opacity-50 transition-all cursor-pointer"
-            >
-              {isExecuting ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-              <span>Aplicar Cambio en Masa</span>
-            </button>
-          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={isExecuting} onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={isExecuting}>
+              <HugeiconsIcon icon={isExecuting ? Loading03Icon : Tick02Icon} className={isExecuting ? 'animate-spin' : ''} />
+              Aplicar cambio en masa
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

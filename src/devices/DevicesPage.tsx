@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Smartphone } from 'lucide-react';
+import { SmartPhone01Icon } from '@hugeicons/core-free-icons';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/page-header';
 import { useDevicesManager } from './hooks/useDevicesManager';
 import DevicesToolbar from './components/DevicesToolbar';
 import DevicesTable from './components/DevicesTable';
@@ -70,36 +74,26 @@ export const DevicesPage: React.FC = () => {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-zinc-100/60 dark:bg-zinc-950/60 p-3 sm:p-5 lg:p-7 select-auto transition-colors">
-      <div className="max-w-6xl mx-auto w-full flex flex-col gap-4 sm:gap-5">
-        <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="w-9 h-9 rounded-2xl bg-blue-600/10 dark:bg-blue-400/20 text-[#155BD0] dark:text-blue-400 flex items-center justify-center shadow-xs">
-              <Smartphone size={20} />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Dispositivos de Perifoneo
-            </h1>
-          </div>
-          <p className="text-[13px] text-zinc-500 dark:text-zinc-400 pl-11.5">
-            Perifoneadores y unidades móviles conectadas a Traccar.
-          </p>
-        </div>
+    <div className="h-full overflow-y-auto bg-background p-3 sm:p-5 lg:p-7">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 sm:gap-5">
+        <PageHeader
+          icon={SmartPhone01Icon}
+          title="Dispositivos de perifoneo"
+          description="Perifoneadores y unidades móviles conectadas a Traccar."
+        />
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-rose-500 text-white text-[13px] font-semibold flex items-center justify-between shadow-md animate-in fade-in">
-            <span>Error de conexión con Traccar: {error}</span>
-            <button
-              type="button"
-              onClick={recargar}
-              className="underline hover:no-underline font-bold cursor-pointer ml-2"
-            >
-              Reintentar
-            </button>
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription>Error de conexión con Traccar: {error}</AlertDescription>
+            <AlertAction>
+              <Button size="xs" variant="outline" onClick={recargar}>
+                Reintentar
+              </Button>
+            </AlertAction>
+          </Alert>
         )}
 
-        <div className="rounded-2xl sm:rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm overflow-hidden flex flex-col">
+        <Card className="gap-0 overflow-hidden py-0">
           <DevicesToolbar
             filters={filters}
             onFilterChange={setFilters}
@@ -127,7 +121,7 @@ export const DevicesPage: React.FC = () => {
             totalRegistros={totalRegistros}
             cargando={cargando}
           />
-        </div>
+        </Card>
       </div>
 
       <DeviceCreateModal

@@ -1,6 +1,17 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Download, Printer, Compass, Clock, Milestone } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  ArrowLeft01Icon,
+  Clock01Icon,
+  Compass01Icon,
+  Download01Icon,
+  Loading03Icon,
+  PrinterIcon,
+  Route01Icon,
+} from '@hugeicons/core-free-icons';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { obtenerDuracionSegundos } from './api';
 import { useDetalleRecorridoBase } from './hooks/useDetalleRecorridoBase';
 import { useViajeSeleccionado } from './hooks/useViajeSeleccionado';
@@ -82,79 +93,60 @@ export const DetalleRecorridoPage: React.FC = () => {
 
   if (cargandoCatalogos || cargandoTrips) {
     return (
-      <div className="flex flex-col justify-center items-center h-full p-8 text-zinc-500 dark:text-zinc-400 gap-3 bg-white dark:bg-zinc-950">
-        <div className="w-8 h-8 border-2 border-[#155BD0] border-t-transparent rounded-full animate-spin" />
-        <span className="text-[13px] font-medium">Cargando viajes desde Traccar...</span>
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
+        <HugeiconsIcon icon={Loading03Icon} className="size-7 animate-spin text-primary" />
+        <span className="text-xs font-medium">Cargando viajes desde Traccar...</span>
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-zinc-950 font-sans transition-colors p-3 sm:p-4">
-      <div className="max-w-7xl mx-auto w-full flex flex-col flex-1 min-h-0 gap-3">
-        {/* Barra superior compacta: identidad + resumen + acciones en una sola fila */}
-        <div className="flex items-center gap-3 flex-wrap shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate('/historial')}
-            className="size-8 rounded-xl flex items-center justify-center bg-zinc-800 hover:bg-zinc-900 active:bg-black text-white transition-all cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-zinc-500 shrink-0"
-            title="Regresar al historial"
-            aria-label="Regresar al historial de recorridos"
-          >
-            <ArrowLeft size={15} />
-          </button>
+    <div className="flex h-full flex-col overflow-hidden bg-background p-3 sm:p-4">
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <Button variant="outline" size="icon-lg" onClick={() => navigate('/historial')} aria-label="Regresar al historial de recorridos" title="Regresar al historial">
+            <HugeiconsIcon icon={ArrowLeft01Icon} />
+          </Button>
 
           <div className="min-w-0">
-            <h1 className="text-[14px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight flex items-center gap-1.5 truncate">
-              <Compass size={15} className="text-[#155BD0] dark:text-blue-400 shrink-0" />
+            <h1 className="flex items-center gap-1.5 truncate text-sm font-bold tracking-tight">
+              <HugeiconsIcon icon={Compass01Icon} className="size-4 shrink-0 text-primary" />
               <span className="truncate">{nombreDispositivo}</span>
             </h1>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+            <p className="truncate text-2xs text-muted-foreground">
               {sectorInfo.sectorNombre || 'Sin sector asignado'} · <span className="font-mono">{rangoLabel}</span>
             </p>
           </div>
 
-          <div className="flex items-center gap-2 ml-auto flex-wrap">
-            <div className="flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800/70 border border-zinc-200/70 dark:border-zinc-700/60">
-              <Clock size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="text-[12px] font-mono font-semibold text-zinc-800 dark:text-zinc-200 tabular-nums">
-                {formatearDuracion(resumenRango.minutosTotales)}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800/70 border border-zinc-200/70 dark:border-zinc-700/60">
-              <Milestone size={12} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span className="text-[12px] font-mono font-semibold text-zinc-800 dark:text-zinc-200 tabular-nums">
-                {resumenRango.distanciaKm.toFixed(1)} km
-              </span>
-            </div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="h-8 gap-1.5 px-2.5 font-mono text-xs tabular-nums">
+              <HugeiconsIcon icon={Clock01Icon} className="text-success" />
+              {formatearDuracion(resumenRango.minutosTotales)}
+            </Badge>
+            <Badge variant="outline" className="h-8 gap-1.5 px-2.5 font-mono text-xs tabular-nums">
+              <HugeiconsIcon icon={Route01Icon} className="text-primary" />
+              {resumenRango.distanciaKm.toFixed(1)} km
+            </Badge>
 
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              className="h-8"
               disabled={puntos.length === 0}
-              onClick={() =>
-                exportarGPX(puntos, `${nombreDispositivo}_${selectedTrips[0]?.startTime || desde}`)
-              }
-              className="flex items-center gap-1.5 px-3 h-8 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-[12px] font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              onClick={() => exportarGPX(puntos, `${nombreDispositivo}_${selectedTrips[0]?.startTime || desde}`)}
               aria-label="Descargar recorrido en formato GPX"
             >
-              <Download size={12} />
+              <HugeiconsIcon icon={Download01Icon} />
               <span className="hidden sm:inline">GPX</span>
-            </button>
+            </Button>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="flex items-center gap-1.5 px-3 h-8 bg-zinc-800 hover:bg-zinc-900 active:bg-black text-white rounded-lg text-[12px] font-semibold shadow-xs transition-all cursor-pointer no-print focus:outline-none focus:ring-2 focus:ring-zinc-500"
-              aria-label="Imprimir informe de recorrido"
-            >
-              <Printer size={12} />
+            <Button variant="outline" className="no-print h-8" onClick={() => window.print()} aria-label="Imprimir informe de recorrido">
+              <HugeiconsIcon icon={PrinterIcon} />
               <span className="hidden sm:inline">Imprimir</span>
-            </button>
+            </Button>
           </div>
         </div>
 
-        {/* Área Central: Sidebar de viajes + Mapa — se reparten todo el alto restante */}
-        <div className="flex-1 min-h-0 flex gap-3 flex-col lg:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
           <ViajesSidebar
             trips={trips}
             selectedTripKeys={selectedTripKeys}
@@ -164,7 +156,7 @@ export const DetalleRecorridoPage: React.FC = () => {
             cargando={cargandoTrips}
           />
 
-          <div className="flex-1 min-h-0 rounded-xl overflow-hidden relative shadow-xs border border-zinc-200/80 dark:border-zinc-800">
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border shadow-xs">
             <RecorridoMap
               puntos={puntos}
               sectoresFondo={sectoresFondo}
@@ -175,7 +167,6 @@ export const DetalleRecorridoPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Reproductor: se reinicia (key) al cambiar de viaje */}
         {puntos.length > 0 && (
           <div className="shrink-0">
             <ReproductorRuta

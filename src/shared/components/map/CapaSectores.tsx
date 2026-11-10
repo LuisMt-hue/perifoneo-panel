@@ -56,7 +56,7 @@ export const CapaSectores: React.FC<CapaSectoresProps> = ({ sectores = [] }) => 
             }}
           >
             <Popup>
-              <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs">
+              <div className="text-xs font-semibold">
                 <span>Sector: {sector.nombre}</span>
               </div>
             </Popup>

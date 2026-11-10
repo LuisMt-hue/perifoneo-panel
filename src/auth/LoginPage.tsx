@@ -1,58 +1,98 @@
-import React from 'react';
-import { Info } from 'lucide-react';
-import { LoginBackground } from './components/LoginBackground';
-import { LoginHeader } from './components/LoginHeader';
-import { LoginForm } from './components/LoginForm';
-import { useLogin } from './hooks/useLogin';
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  Activity01Icon,
+  Alert02Icon,
+  InformationCircleIcon,
+  Loading03Icon,
+  LockPasswordIcon,
+  Mail01Icon,
+} from "@hugeicons/core-free-icons"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { useLogin } from "./hooks/useLogin"
 
-/**
- * Página principal de Inicio de Sesión estilo macOS (`LoginPage`).
- *
- * Arquitectura modular:
- * - `LoginBackground`: Fondo con estética macOS y luces volumétricas difusas.
- * - `LoginHeader`: Semáforos de ventana macOS y encabezado institucional de Perifoneo.
- * - `LoginForm`: Formulario reactivo de credenciales Traccar.
- * - `useLogin`: Hook encargado de la lógica y autenticación con el backend de Traccar.
- */
-export const LoginPage: React.FC = () => {
-  const {
-    email,
-    setEmail,
-    password,
-    setPassword,
-    loading,
-    error,
-    sesionExpirada,
-    handleSubmit,
-  } = useLogin();
+/** Pantalla de inicio de sesión (credenciales de Traccar). */
+export function LoginPage() {
+  const { email, setEmail, password, setPassword, loading, error, sesionExpirada, handleSubmit } = useLogin()
 
   return (
-    <LoginBackground>
-      {/* Ventana Flotante macOS con efecto Glassmorphism */}
-      <div className="w-full max-w-md relative z-10">
-        <div className="bg-white/10 dark:bg-zinc-900/60 backdrop-blur-3xl border border-white/20 dark:border-zinc-700/50 rounded-3xl shadow-2xl p-7 sm:p-9 text-white">
-          <LoginHeader />
+    <div className="flex min-h-svh items-center justify-center bg-muted/40 p-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="items-center text-center">
+          <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <HugeiconsIcon icon={Activity01Icon} className="size-5" />
+          </div>
+          <CardTitle className="text-lg">Perifoneo Tacna</CardTitle>
+          <CardDescription>Panel de supervisión y auditoría satelital (Traccar)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit}>
+            <FieldGroup>
+              {sesionExpirada && (
+                <Alert>
+                  <HugeiconsIcon icon={InformationCircleIcon} />
+                  <AlertDescription>Tu sesión de Traccar ha expirado. Ingresa nuevamente.</AlertDescription>
+                </Alert>
+              )}
 
-          {sesionExpirada && (
-            <div className="mb-5 flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs font-medium animate-in fade-in duration-200">
-              <Info size={16} className="shrink-0 mt-0.5 text-amber-400" />
-              <span>Tu sesión de Traccar ha expirado. Por favor ingresa nuevamente.</span>
-            </div>
-          )}
+              <Field>
+                <FieldLabel htmlFor="login-email">Correo institucional / Traccar</FieldLabel>
+                <InputGroup>
+                  <InputGroupAddon>
+                    <HugeiconsIcon icon={Mail01Icon} />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="login-email"
+                    type="email"
+                    required
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="usuario@tacna.gob.pe"
+                    disabled={loading}
+                  />
+                </InputGroup>
+              </Field>
 
-          <LoginForm
-            email={email}
-            setEmail={setEmail}
-            password={password}
-            setPassword={setPassword}
-            loading={loading}
-            error={error}
-            onSubmit={handleSubmit}
-          />
-        </div>
-      </div>
-    </LoginBackground>
-  );
-};
+              <Field>
+                <FieldLabel htmlFor="login-password">Contraseña</FieldLabel>
+                <InputGroup>
+                  <InputGroupAddon>
+                    <HugeiconsIcon icon={LockPasswordIcon} />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="login-password"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    disabled={loading}
+                  />
+                </InputGroup>
+              </Field>
 
-export default LoginPage;
+              {error && (
+                <Alert variant="destructive">
+                  <HugeiconsIcon icon={Alert02Icon} />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+
+              <Button type="submit" size="lg" disabled={loading} className="w-full">
+                {loading && <HugeiconsIcon icon={Loading03Icon} className="animate-spin" />}
+                {loading ? "Iniciando sesión..." : "Ingresar al panel"}
+              </Button>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+export default LoginPage

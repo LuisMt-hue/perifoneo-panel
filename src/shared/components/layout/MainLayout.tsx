@@ -1,27 +1,28 @@
-import React from 'react';
-import { Outlet } from 'react-router-dom';
-import Header from './Header';
-import MobileTabBar from './MobileTabBar';
+import { Outlet } from "react-router-dom"
+import { Separator } from "@/components/ui/separator"
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { AppSidebar } from "./AppSidebar"
 
 /**
- * Plantilla de Disposición Principal (`MainLayout`).
- *
- * Estructura la aplicación con la barra superior de navegación fija estilo macOS
- * y un contenedor dinámico adaptable en modo claro y oscuro. En móviles agrega
- * una tab bar inferior como hermano flex de `<main>` — al no ser `fixed`, el
- * `<main>` se encoge solo para dejarle espacio, sin necesidad de padding extra
- * ni de que las páginas conozcan su existencia.
+ * Layout principal: Sidebar de shadcn (colapsable a iconos en escritorio, hoja
+ * deslizable en móvil) + área de contenido a pantalla completa.
  */
-export const MainLayout: React.FC = () => {
+export function MainLayout() {
   return (
-    <div className="h-screen flex flex-col bg-zinc-100 text-zinc-900 overflow-hidden select-none">
-      <Header />
-      <main className="flex-1 overflow-hidden relative select-auto">
-        <Outlet />
-      </main>
-      <MobileTabBar />
-    </div>
-  );
-};
+    <SidebarProvider className="h-svh min-h-0 overflow-hidden">
+      <AppSidebar />
+      <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3 md:hidden">
+          <SidebarTrigger />
+          <Separator orientation="vertical" className="h-4" />
+          <span className="text-sm font-semibold">Perifoneo Tacna</span>
+        </header>
+        <main className="relative min-h-0 flex-1 overflow-hidden">
+          <Outlet />
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  )
+}
 
-export default MainLayout;
+export default MainLayout

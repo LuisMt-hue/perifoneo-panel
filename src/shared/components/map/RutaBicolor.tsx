@@ -49,8 +49,8 @@ export const RutaBicolor: React.FC<RutaBicolorProps> = ({ puntos = [] }) => {
         }}
       >
         <Popup>
-          <div className="text-xs text-zinc-800 dark:text-zinc-200">
-            <p className="font-bold text-emerald-600 dark:text-emerald-400">Punto de Inicio</p>
+          <div className="text-xs">
+            <p className="font-bold text-success">Punto de Inicio</p>
             <p>Hora: {formatearHora(inicio.device_time)}</p>
           </div>
         </Popup>
@@ -68,8 +68,8 @@ export const RutaBicolor: React.FC<RutaBicolorProps> = ({ puntos = [] }) => {
         }}
       >
         <Popup>
-          <div className="text-xs text-zinc-800 dark:text-zinc-200">
-            <p className="font-bold text-rose-600 dark:text-rose-400">Punto de Cierre</p>
+          <div className="text-xs">
+            <p className="font-bold text-destructive">Punto de Cierre</p>
             <p>Hora: {formatearHora(fin.device_time)}</p>
           </div>
         </Popup>

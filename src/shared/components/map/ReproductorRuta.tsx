@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, FastForward, Clock, Maximize2 } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Clock01Icon, Maximize02Icon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
 import type { PuntoRecorrido } from '../../types/perifoneo.types';
 import { formatearHora } from '../../utils/formato';
 
@@ -125,68 +129,55 @@ export const ReproductorRuta: React.FC<ReproductorRutaProps> = ({
   const currentPoint = puntos[currentPointIndex] || puntos[0];
 
   return (
-    <div className="bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-lg border border-zinc-200/80 dark:border-zinc-800 transition-colors">
-      <div className="flex items-center gap-2 sm:gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            if (progress >= 100) setProgress(0);
-            setIsPlaying(!isPlaying);
-          }}
-          className="w-8 h-8 shrink-0 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-all shadow-md shadow-blue-500/20 active:scale-95 cursor-pointer"
-          title={isPlaying ? 'Pausar recorrido' : 'Reproducir recorrido'}
-        >
-          {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
-        </button>
+    <div className="flex items-center gap-2 rounded-xl border bg-card/90 px-3 py-2 shadow-lg backdrop-blur-md sm:gap-3 sm:px-4">
+      <Button
+        size="icon-lg"
+        className="shrink-0 rounded-full"
+        onClick={() => {
+          if (progress >= 100) setProgress(0);
+          setIsPlaying(!isPlaying);
+        }}
+        title={isPlaying ? 'Pausar recorrido' : 'Reproducir recorrido'}
+        aria-label={isPlaying ? 'Pausar recorrido' : 'Reproducir recorrido'}
+      >
+        <HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} />
+      </Button>
 
-        {/* Selector de Velocidad */}
-        <div className="hidden sm:flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800/80 px-2 py-1 rounded-lg border border-zinc-200/60 dark:border-zinc-700/60 shrink-0">
-          <FastForward size={12} className="text-zinc-500 dark:text-zinc-400" />
-          <select
-            value={speed}
-            onChange={(e) => setSpeed(Number(e.target.value))}
-            className="bg-transparent text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 border-none focus:outline-hidden cursor-pointer"
-          >
-            {PLAYBACK_SPEED_OPTIONS.map((opt) => (
-              <option key={opt} value={opt} className="bg-white dark:bg-zinc-900">
-                {opt}x
-              </option>
-            ))}
-          </select>
+      <Select value={String(speed)} onValueChange={(v) => setSpeed(Number(v))}>
+        <SelectTrigger size="sm" className="hidden w-16 shrink-0 sm:flex" aria-label="Velocidad de reproducción">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {PLAYBACK_SPEED_OPTIONS.map((opt) => (
+            <SelectItem key={opt} value={String(opt)}>
+              {opt}x
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Slider
+        className="min-w-0 flex-1"
+        min={0}
+        max={100}
+        step={0.1}
+        value={[progress]}
+        onValueChange={(v) => setProgress(Array.isArray(v) ? v[0] : v)}
+      />
+
+      {currentPoint && (
+        <div className="flex shrink-0 items-center gap-1 font-mono text-2xs font-semibold">
+          <HugeiconsIcon icon={Clock01Icon} className="hidden size-3 text-primary sm:block" />
+          <span>{formatearHora(currentPoint.device_time)}</span>
+          <span className="hidden tabular-nums text-muted-foreground sm:inline">({Math.round(progress)}%)</span>
         </div>
+      )}
 
-        {/* Barra de Progreso Deslizante */}
-        <input
-          type="range"
-          min="0"
-          max="100"
-          step="0.1"
-          value={progress}
-          onChange={(e) => setProgress(Number(e.target.value))}
-          className="flex-1 min-w-0 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-blue-600"
-        />
-
-        {/* Hora del instante actual */}
-        {currentPoint && (
-          <div className="shrink-0 flex items-center gap-1 text-[11px] font-mono font-semibold text-zinc-600 dark:text-zinc-400">
-            <Clock size={11} className="hidden sm:block text-blue-600 dark:text-blue-400" />
-            <span className="text-zinc-900 dark:text-zinc-100">{formatearHora(currentPoint.device_time)}</span>
-            <span className="hidden sm:inline tabular-nums">({Math.round(progress)}%)</span>
-          </div>
-        )}
-
-        {/* Encuadrar todo el recorrido en el mapa */}
-        {onEncuadrar && (
-          <button
-            type="button"
-            onClick={onEncuadrar}
-            title="Ver todo el recorrido en el mapa"
-            className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/60 dark:border-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
-          >
-            <Maximize2 size={13} />
-          </button>
-        )}
-      </div>
+      {onEncuadrar && (
+        <Button variant="outline" size="icon" onClick={onEncuadrar} title="Ver todo el recorrido en el mapa" aria-label="Encuadrar recorrido">
+          <HugeiconsIcon icon={Maximize02Icon} />
+        </Button>
+      )}
     </div>
   );
 };
