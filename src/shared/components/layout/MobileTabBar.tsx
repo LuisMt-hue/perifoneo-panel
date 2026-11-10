@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Map, Smartphone, History } from 'lucide-react';
+import { Map, Smartphone, History, FileSpreadsheet } from 'lucide-react';
 
 /**
  * Barra de Navegación Inferior estilo iOS (`MobileTabBar`).
@@ -15,6 +15,7 @@ const TABS = [
   { to: '/', label: 'En vivo', Icon: Map, end: true },
   { to: '/devices', label: 'Dispositivos', Icon: Smartphone, end: false },
   { to: '/historial', label: 'Historial', Icon: History, end: false },
+  { to: '/reportes', label: 'Reportes', Icon: FileSpreadsheet, end: false },
 ] as const;
 
 export const MobileTabBar: React.FC = () => {

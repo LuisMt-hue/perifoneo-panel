@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LogOut, Map, History, Activity, Smartphone } from 'lucide-react';
+import { LogOut, Map, History, Activity, Smartphone, FileSpreadsheet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 /**
@@ -70,6 +70,11 @@ export const Header: React.FC = () => {
         <NavLink to="/historial" className={getSegmentClass}>
           <History size={14} />
           <span>Historial</span>
+        </NavLink>
+
+        <NavLink to="/reportes" className={getSegmentClass}>
+          <FileSpreadsheet size={14} />
+          <span>Reportes</span>
         </NavLink>
       </nav>
 

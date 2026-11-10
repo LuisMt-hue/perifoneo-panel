@@ -1,0 +1,20 @@
+# MySQL local con copia de la BD de Traccar (solo lectura para reportes).
+# El dump en ./init se importa automáticamente SOLO la primera vez
+# (cuando el volumen está vacío).
+services:
+  mysql-traccar:
+    image: docker.io/library/mysql:9.7   # misma versión que el servidor (9.7.2)
+    container_name: mysql-traccar
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: local
+      MYSQL_DATABASE: traccar
+      MYSQL_USER: reportes
+      MYSQL_PASSWORD: reportes
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql-traccar-data:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro,Z
+volumes:
+  mysql-traccar-data:

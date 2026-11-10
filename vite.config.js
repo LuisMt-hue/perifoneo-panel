@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import path from 'node:path'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -9,6 +10,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
     server: {
       proxy: {
         '/api/socket': {
@@ -16,6 +18,11 @@ export default defineConfig(({ mode }) => {
           ws: true,
           changeOrigin: true,
           secure: false,
+        },
+        // Backend de reportes (Bun, server/index.ts)
+        '/api/reportes': {
+          target: env.VITE_REPORTES_URL || 'http://localhost:3000',
+          changeOrigin: true,
         },
         '/api': {
           target: traccarTarget,

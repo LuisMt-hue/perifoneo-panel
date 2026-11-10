@@ -26,36 +26,48 @@ ENV VITE_TRACCAR_URL=$VITE_TRACCAR_URL
 RUN bun run build
 
 # ==========================================
-# Etapa 2: Servidor de producción (runner)
+# Etapa 2: Dependencias de producción (sin devDependencies)
 # ==========================================
-FROM nginx:alpine-slim AS runner
+FROM oven/bun:1-alpine AS deps
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --production --ignore-scripts
 
-# Metadatos
+# ==========================================
+# Etapa 3: Servidor único (Bun): panel React + API de reportes + proxy a Traccar
+# ==========================================
+FROM oven/bun:1-alpine AS runner
+
 LABEL maintainer="Perifoneo Team"
-LABEL description="Perifoneo Panel SPA Nginx Distribution"
+LABEL description="Perifoneo Panel: SPA + API de reportes (Bun)"
 
-# Eliminar archivos demo/default de Nginx
-RUN rm -rf /usr/share/nginx/html/*
+# Fuentes para dibujar la fecha en los mapas (Liberation Serif = Times New Roman)
+RUN apk add --no-cache fontconfig font-liberation
 
-# Copiar artefactos estáticos con propietario no root nginx:nginx
-COPY --from=builder --chown=nginx:nginx /app/dist /usr/share/nginx/html
+WORKDIR /app
+COPY --from=deps    /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY package.json ./
+COPY server ./server
+COPY public/plantilla_informe_base.docx ./public/plantilla_informe_base.docx
 
-# Variables de entorno para proxy dinámico de Traccar en tiempo de ejecución
-ENV TRACCAR_BACKEND_URL=http://traccar:8082
-ENV NGINX_ENVSUBST_FILTER="TRACCAR_BACKEND_URL"
+# Configuración en tiempo de ejecución (define las claves reales en Dokploy)
+ENV PORT=3000 \
+    DB_HOST=mysql-perifoneo \
+    DB_PORT=3306 \
+    DB_NAME=traccar \
+    TRACCAR_URL=http://traccar-perifoneo:8082 \
+    DIST_DIR=/app/dist \
+    TILES_CACHE_DIR=/app/.cache/tiles
+# DB_USER, DB_PASSWORD y CARTO_KEY: variables de entorno secretas (no van en la imagen)
 
-# Copiar configuración predeterminada de Nginx y plantilla para sustitución dinámica (envsubst)
-COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
-COPY --chown=nginx:nginx nginx.conf.template /etc/nginx/templates/default.conf.template
+RUN mkdir -p /app/.cache && chown -R bun:bun /app/.cache
+USER bun
 
-# Puerto del servicio HTTP
-EXPOSE 80
+EXPOSE 3000
 
-# Cierre ordenado y limpio de conexiones activas
-STOPSIGNAL SIGQUIT
-
-# Monitoreo de salud para Dokploy / Docker Swarm / Kubernetes
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:80/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/health || exit 1
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["bun", "server/index.ts"]
