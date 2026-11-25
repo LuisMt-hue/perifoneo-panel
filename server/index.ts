@@ -3,6 +3,7 @@ import { puedeVerDispositivo } from './auth';
 import { getDispositivo, getNombreGrupo, type Dispositivo } from './queries';
 import { datosDias, datosPersona, diasDisponibles } from './reports';
 import { renderMapaDia } from './maps';
+import { generarPdfIndividual } from './pdf';
 import { generarDocx, type PersonaInforme } from './docx';
 import { listarDispositivos, listarGrupos } from './traccar';
 
@@ -91,6 +92,66 @@ async function apiGrupos(req: Request, url: URL): Promise<Response> {
   return json({ error: 'No encontrado' }, 404);
 }
 
+/** Orden aleatorio (Fisher–Yates) sin modificar el arreglo original. */
+function barajar<T>(items: T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Informe «General»: todos los perifoneadores, con los criterios anti-engaño aplicados. */
+async function apiGeneral(req: Request, url: URL): Promise<Response> {
+  const auth = req.headers.get('authorization');
+  const [grupos, dispositivos] = await Promise.all([listarGrupos(auth), listarDispositivos(auth)]);
+  if (!grupos || !dispositivos) return json({ error: 'No autorizado' }, 401);
+  const desde = url.searchParams.get('desde') ?? '';
+  const hasta = url.searchParams.get('hasta') ?? '';
+  if (!DAY_RE.test(desde) || !DAY_RE.test(hasta) || desde > hasta) return json({ error: 'Rango inválido' }, 400);
+  const zonaDe = (groupId?: number) => grupos.find((g) => g.id === groupId)?.name ?? 'SIN GRUPO';
+  const todos = [...dispositivos].sort((a, b) => a.name.localeCompare(b.name));
+
+  // GET /api/reportes/general/resumen -> una fila por perifoneador (ya filtrada)
+  if (url.pathname === '/api/reportes/general/resumen') {
+    const personas = await conLimite(todos, 4, async (d) => ({
+      id: d.id, name: d.name, uniqueId: d.uniqueId, phone: d.phone ?? '', zona: zonaDe(d.groupId),
+      ...(await datosPersona(d.id, desde, hasta, true)).resumen,
+    }));
+    return json({
+      criterios: { ...config.filtros, alertaMaxHorasDia: config.alertaMaxHorasDia },
+      personas,
+    });
+  }
+
+  // GET /api/reportes/general/informe?...&excluir=1,2 -> .docx con todos, en orden aleatorio
+  if (url.pathname === '/api/reportes/general/informe') {
+    const excluir = new Set((url.searchParams.get('excluir') ?? '').split(',').filter(Boolean).map(Number));
+    const elegidos = todos.filter((d) => !excluir.has(d.id));
+    const datos = (await conLimite(elegidos, 4, async (d) => ({ d, ...(await datosPersona(d.id, desde, hasta, true)) }))).filter(
+      (x) => x.datos.length > 0,
+    );
+    if (datos.length === 0) return json({ error: 'Ninguna persona tiene actividad en el periodo' }, 400);
+
+    const orden = barajar(datos); // mismo orden en la Tabla 1 y en los detalles
+    const trabajos = orden.flatMap((x, k) => x.datos.map((dia, j) => ({ k, j, dia })));
+    const imagenes = await conLimite(trabajos, 4, (t) => renderMapaDia(t.dia.puntos, t.dia.viajes, t.dia.item.date));
+    const personas: PersonaInforme[] = orden.map((x) => ({
+      device: { id: x.d.id, name: x.d.name, uniqueId: x.d.uniqueId, phone: x.d.phone ?? '', model: x.d.model ?? '' } as Dispositivo,
+      dias: x.datos.map((dia) => dia.item),
+      mapas: [],
+      zona: zonaDe(x.d.groupId),
+      excluidos: x.resumen.excluidos,
+    }));
+    trabajos.forEach((t, i) => (personas[t.k].mapas[t.j] = imagenes[i]));
+
+    const docx = await generarDocx('GENERAL', desde, hasta, personas, true);
+    return docxResponse(docx, `Informe_General_${desde}_${hasta}.docx`);
+  }
+  return json({ error: 'No encontrado' }, 404);
+}
+
 async function apiReportes(req: Request, url: URL): Promise<Response> {
   const deviceId = Number(url.searchParams.get('deviceId'));
   if (!Number.isInteger(deviceId) || deviceId <= 0) return json({ error: 'deviceId inválido' }, 400);
@@ -104,7 +165,7 @@ async function apiReportes(req: Request, url: URL): Promise<Response> {
     return json(await diasDisponibles(deviceId, desde, hasta));
   }
 
-  // GET /api/reportes/individual?deviceId=&dias=2026-10-24,2026-10-25  -> .docx
+  // GET /api/reportes/individual?deviceId=&dias=2026-10-24,2026-10-25[&formato=pdf]  -> .docx (o .pdf)
   if (url.pathname === '/api/reportes/individual') {
     const dias = (url.searchParams.get('dias') ?? '').split(',').filter(Boolean);
     if (dias.length === 0 || dias.length > 62 || !dias.every((d) => DAY_RE.test(d))) {
@@ -117,7 +178,17 @@ async function apiReportes(req: Request, url: URL): Promise<Response> {
     const mapas = await conLimite(datos, 3, (d) => renderMapaDia(d.puntos, d.viajes, d.item.date));
     const zona = (await getNombreGrupo(deviceId)) ?? config.zonaDefecto;
     const items = datos.map((d) => d.item);
-    const docx = await generarDocx(zona, items[0].dayStr, items[items.length - 1].dayStr, [{ device, dias: items, mapas }]);
+    if (url.searchParams.get('formato') === 'pdf') {
+      const pdf = generarPdfIndividual(zona, device, items, mapas);
+      return new Response(pdf, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="Informe_Perifoneo_${device.uniqueId.replace(/[^A-Za-z0-9._-]/g, '_')}_${items[0].dayStr}.pdf"`,
+        },
+      });
+    }
+    // Informe individual: sin la tabla de horas/km por día (solo resumen y mapas)
+    const docx = await generarDocx(zona, items[0].dayStr, items[items.length - 1].dayStr, [{ device, dias: items, mapas }], false, false);
     return docxResponse(docx, `Informe_Perifoneo_${device.uniqueId}_${items[0].dayStr}.docx`);
   }
   return json({ error: 'No encontrado' }, 404);
@@ -160,6 +231,7 @@ const server = Bun.serve<WsData>({
         return ok ? undefined : new Response('Upgrade fallido', { status: 400 });
       }
       if (url.pathname === '/api/reportes/grupos' || url.pathname.startsWith('/api/reportes/grupo/')) return await apiGrupos(req, url);
+      if (url.pathname.startsWith('/api/reportes/general/')) return await apiGeneral(req, url);
       if (url.pathname.startsWith('/api/reportes/')) return await apiReportes(req, url);
       if (url.pathname.startsWith('/api/')) return await proxyTraccar(req, url);
       return await estatico(url.pathname);

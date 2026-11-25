@@ -5,10 +5,8 @@ import {
   CheckmarkCircle02Icon,
   Download01Icon,
   Loading03Icon,
-  SparklesIcon,
   UserIcon,
 } from '@hugeicons/core-free-icons';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -35,7 +33,7 @@ export function ReporteIndividualTab() {
     seleccionarTodosLosDias,
     generando,
     progresoMsg,
-    generarReporteDocx,
+    generarReporte,
   } = useReporteIndividual();
 
   const [busqueda, setBusqueda] = useState('');
@@ -61,7 +59,15 @@ export function ReporteIndividualTab() {
             {progresoMsg}
           </span>
         )}
-        <Button onClick={generarReporteDocx} disabled={generando || !config.deviceId || config.diasSeleccionados.length === 0}>
+        <Button
+          variant="outline"
+          onClick={() => generarReporte('pdf')}
+          disabled={generando || !config.deviceId || config.diasSeleccionados.length === 0}
+        >
+          <HugeiconsIcon icon={generando ? Loading03Icon : Download01Icon} className={generando ? 'animate-spin' : ''} />
+          Descargar PDF
+        </Button>
+        <Button onClick={() => generarReporte('docx')} disabled={generando || !config.deviceId || config.diasSeleccionados.length === 0}>
           <HugeiconsIcon icon={generando ? Loading03Icon : Download01Icon} className={generando ? 'animate-spin' : ''} />
           {generando ? 'Generando informe...' : 'Descargar informe Word (.docx)'}
         </Button>
@@ -123,14 +129,6 @@ export function ReporteIndividualTab() {
             />
           </PasoCard>
 
-          <Alert>
-            <HugeiconsIcon icon={SparklesIcon} />
-            <AlertTitle>Auditoría anti-engaño activa</AlertTitle>
-            <AlertDescription>
-              El motor matemático descarta automáticamente pausas ficticias con GPS encendido, viajes menores a 250 m o
-              velocidades promedio menores a 1.5 km/h para asegurar horas computadas reales.
-            </AlertDescription>
-          </Alert>
         </div>
 
         <div className="lg:col-span-7">

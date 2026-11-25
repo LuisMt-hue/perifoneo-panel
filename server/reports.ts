@@ -1,5 +1,5 @@
 import { config } from './config';
-import { calcularViajes, getPuntos, viajeValido, type Punto, type Viaje } from './queries';
+import { calcularViajes, clasificarViaje, getPuntos, type MotivoExclusion, type Punto, type Viaje } from './queries';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -14,7 +14,17 @@ export interface ReporteItemDia {
   tarde: Turno;
   totalHours: number;
   totalKm: number;
+  alerta?: boolean; // solo informe «General»: las horas del día superan el límite de alerta
 }
+
+/** Viajes que el informe «General» no contó, con el motivo. */
+export interface Excluidos {
+  viajes: number;
+  km: number;
+  horas: number;
+  motivos: Partial<Record<MotivoExclusion, number>>;
+}
+const sinExcluidos = (): Excluidos => ({ viajes: 0, km: 0, horas: 0, motivos: {} });
 
 /** Inicio (UTC ms) del día peruano YYYY-MM-DD. */
 export const inicioDia = (dayStr: string) => Date.parse(`${dayStr}T00:00:00Z`) - OFF;
@@ -39,20 +49,43 @@ function turno(vs: Viaje[]): Turno {
   };
 }
 
-/** Viajes válidos del rango agrupados por día peruano (según la hora de inicio). */
-async function viajesPorDia(deviceId: number, desde: string, hasta: string) {
+/**
+ * Viajes del rango agrupados por día peruano (según la hora de inicio).
+ * Con `filtrar` (solo informe «General») se aplican los criterios anti-engaño: los viajes
+ * descartados se acumulan en `excluidos` en vez de entrar a `porDia`.
+ */
+async function viajesPorDia(deviceId: number, desde: string, hasta: string, filtrar = false) {
   const from = inicioDia(desde);
   const to = inicioDia(hasta) + DAY; // hasta inclusive
-  const pts = await getPuntos(deviceId, from, to);
+  // Mapas: siempre con TODOS los puntos (también los `valid = 0`) y viajes; no se filtran
+  const ptsMapa = await getPuntos(deviceId, from, to, undefined, false);
+  const porDiaMapa = new Map<string, Viaje[]>();
+  for (const v of calcularViajes(ptsMapa)) {
+    const d = diaPeru(v.start);
+    (porDiaMapa.get(d) ?? porDiaMapa.set(d, []).get(d)!).push(v);
+  }
+  // Tablas: con los criterios (y solo posiciones válidas) si `filtrar`; sin filtrar es idéntico a los datos del mapa
+  const pts = filtrar ? await getPuntos(deviceId, from, to, config.filtros.maxAccuracyM) : ptsMapa;
   const porDia = new Map<string, Viaje[]>();
-  for (const v of calcularViajes(pts).filter(viajeValido)) {
+  const excluidos = sinExcluidos();
+  for (const v of calcularViajes(pts)) {
+    const motivo = filtrar ? clasificarViaje(v) : null;
+    if (motivo) {
+      excluidos.viajes++;
+      excluidos.km += v.distM / 1000;
+      excluidos.horas += v.durMs / HOUR;
+      excluidos.motivos[motivo] = (excluidos.motivos[motivo] ?? 0) + 1;
+      continue;
+    }
     const d = diaPeru(v.start);
     (porDia.get(d) ?? porDia.set(d, []).get(d)!).push(v);
   }
-  return { pts, porDia };
+  excluidos.km = r1(excluidos.km);
+  excluidos.horas = r1(excluidos.horas);
+  return { pts, porDia, excluidos, ptsMapa, porDiaMapa };
 }
 
-function itemDia(dayStr: string, vs: Viaje[], selected = false): ReporteItemDia {
+function itemDia(dayStr: string, vs: Viaje[], selected = false, conAlerta = false): ReporteItemDia {
   const manana = turno(vs.filter((v) => horaPeru(v.start) < 12));
   const tarde = turno(vs.filter((v) => horaPeru(v.start) >= 12));
   const [y, m, d] = dayStr.split('-');
@@ -64,6 +97,7 @@ function itemDia(dayStr: string, vs: Viaje[], selected = false): ReporteItemDia 
     tarde,
     totalHours: r1(manana.hours + tarde.hours),
     totalKm: r1(manana.km + tarde.km),
+    ...(conAlerta ? { alerta: manana.hours + tarde.hours > config.alertaMaxHorasDia } : {}),
   };
 }
 
@@ -78,20 +112,21 @@ export interface DiaParaMapa {
   viajes: Viaje[];
 }
 
-function armarDia(d: string, pts: Punto[], porDia: Map<string, Viaje[]>, selected = true): DiaParaMapa {
+/** `item` sale de los viajes de las tablas (filtrados); `puntos`/`viajes` son los del mapa (sin filtrar). */
+function armarDia(d: string, v: Awaited<ReturnType<typeof viajesPorDia>>, selected = true, conAlerta = false): DiaParaMapa {
   const ini = inicioDia(d);
   return {
-    item: itemDia(d, porDia.get(d) ?? [], selected),
-    puntos: pts.filter((p) => p.t >= ini && p.t < ini + DAY),
-    viajes: porDia.get(d) ?? [],
+    item: itemDia(d, v.porDia.get(d) ?? [], selected, conAlerta),
+    puntos: v.ptsMapa.filter((p) => p.t >= ini && p.t < ini + DAY),
+    viajes: v.porDiaMapa.get(d) ?? [],
   };
 }
 
 /** Datos de los días pedidos con UNA sola consulta a la BD. */
 export async function datosDias(deviceId: number, dias: string[]): Promise<DiaParaMapa[]> {
   const orden = [...dias].sort();
-  const { pts, porDia } = await viajesPorDia(deviceId, orden[0], orden[orden.length - 1]);
-  return orden.map((d) => armarDia(d, pts, porDia));
+  const v = await viajesPorDia(deviceId, orden[0], orden[orden.length - 1]);
+  return orden.map((d) => armarDia(d, v));
 }
 
 export interface ResumenPersona {
@@ -99,17 +134,24 @@ export interface ResumenPersona {
   horas: number;
   km: number;
   diasElegidos: string[]; // YYYY-MM-DD
+  alertas?: number;       // solo «General»: días que superan el límite de horas
+  excluidos?: Excluidos;  // solo «General»: viajes descartados por los criterios
 }
 
-/** Informe de grupo: de cada persona entran TODOS los días con actividad del periodo. */
-export async function datosPersona(deviceId: number, desde: string, hasta: string) {
-  const { pts, porDia } = await viajesPorDia(deviceId, desde, hasta);
-  const elegidos = [...porDia.keys()].sort().map((d) => armarDia(d, pts, porDia));
+/**
+ * Informe de grupo: de cada persona entran TODOS los días con actividad del periodo.
+ * Con `filtrar` (informe «General») se aplican los criterios anti-engaño y se calculan alertas/excluidos.
+ */
+export async function datosPersona(deviceId: number, desde: string, hasta: string, filtrar = false) {
+  const v = await viajesPorDia(deviceId, desde, hasta, filtrar);
+  const { excluidos } = v;
+  const elegidos = [...v.porDia.keys()].sort().map((d) => armarDia(d, v, true, filtrar));
   const resumen: ResumenPersona = {
     dias: elegidos.length,
     horas: r1(elegidos.reduce((a, d) => a + d.item.totalHours, 0)),
     km: r1(elegidos.reduce((a, d) => a + d.item.totalKm, 0)),
     diasElegidos: elegidos.map((d) => d.item.dayStr),
+    ...(filtrar ? { alertas: elegidos.filter((d) => d.item.alerta).length, excluidos } : {}),
   };
   return { resumen, datos: elegidos };
 }

@@ -41,16 +41,22 @@ export async function getDispositivo(deviceId: number): Promise<Dispositivo | nu
   return { id: r.id, name: r.name, uniqueId: r.uniqueid, phone: r.phone ?? '', model: r.model ?? '' };
 }
 
-/** Posiciones del rango [fromMs, toMs). Solo las columnas necesarias. */
-export async function getPuntos(deviceId: number, fromMs: number, toMsExcl: number): Promise<Punto[]> {
+/**
+ * Posiciones del rango [fromMs, toMs). Solo las columnas necesarias.
+ * Si se indica `maxAccuracyM`, se descartan los puntos menos precisos (accuracy mayor a ese valor, en metros).
+ * Con `soloValidos` false también entran las posiciones que Traccar marca `valid = 0` (sin fix), para no perder tramos.
+ */
+export async function getPuntos(deviceId: number, fromMs: number, toMsExcl: number, maxAccuracyM?: number, soloValidos = true): Promise<Punto[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT fixtime, latitude, longitude, speed,
             JSON_EXTRACT(attributes, '$.totalDistance') AS td,
             JSON_EXTRACT(attributes, '$.motion') AS mo
        FROM tc_positions
-      WHERE deviceid = ? AND fixtime >= ? AND fixtime < ? AND valid = 1
+      WHERE deviceid = ? AND fixtime >= ? AND fixtime < ? ${soloValidos ? ' AND valid = 1' : ''}${maxAccuracyM != null ? ' AND (accuracy IS NULL OR accuracy <= ?)' : ''}
       ORDER BY fixtime`,
-    [deviceId, toSql(fromMs), toSql(toMsExcl)],
+    maxAccuracyM != null
+      ? [deviceId, toSql(fromMs), toSql(toMsExcl), maxAccuracyM]
+      : [deviceId, toSql(fromMs), toSql(toMsExcl)],
   );
   return rows.map((r) => ({
     t: toMs(r.fixtime),
@@ -111,11 +117,20 @@ export function calcularViajes(pts: Punto[]): Viaje[] {
   return viajes;
 }
 
-/** Mismo filtro "anti-engaño" que usaba el panel. */
-export function viajeValido(v: Viaje): boolean {
-  const km = v.distM / 1000;
-  const min = v.durMs / 60000;
-  return km >= 0.25 && min >= 2 && v.avgKmh >= 1.5 && min / 60 <= 4.5;
+/** Motivos por los que el informe «General» excluye un viaje. */
+export type MotivoExclusion = 'distancia' | 'duracion' | 'lento' | 'rapido';
+
+/**
+ * Criterios anti-engaño del informe «General» (umbrales en `config.filtros`).
+ * Devuelve el motivo de exclusión, o `null` si el viaje es válido. «Velocidad media» = km del viaje / duración.
+ */
+export function clasificarViaje(v: Viaje): MotivoExclusion | null {
+  const f = config.filtros;
+  if (v.distM / 1000 < f.minKm) return 'distancia';
+  if (v.durMs / 60000 < f.minMin) return 'duracion';
+  if (v.avgKmh < f.minKmh) return 'lento';
+  if (v.avgKmh > f.maxKmh) return 'rapido';
+  return null;
 }
 
 /** Nombre del grupo de Traccar al que pertenece el dispositivo (o null). */

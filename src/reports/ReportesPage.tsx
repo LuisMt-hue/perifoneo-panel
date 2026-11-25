@@ -1,10 +1,11 @@
 import React from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { File02Icon, UserGroupIcon, UserIcon } from '@hugeicons/core-free-icons';
+import { File02Icon, GlobalIcon, UserGroupIcon, UserIcon } from '@hugeicons/core-free-icons';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/page-header';
 import { ReporteIndividualTab } from './components/ReporteIndividualTab';
 import { ReporteGrupoTab } from './components/ReporteGrupoTab';
+import { ReporteGeneralTab } from './components/ReporteGeneralTab';
 
 export const ReportesPage: React.FC = () => (
   <div className="h-full overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
@@ -25,12 +26,19 @@ export const ReportesPage: React.FC = () => (
             <HugeiconsIcon icon={UserGroupIcon} />
             Por grupo
           </TabsTrigger>
+          <TabsTrigger value="general">
+            <HugeiconsIcon icon={GlobalIcon} />
+            General
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="persona">
           <ReporteIndividualTab />
         </TabsContent>
         <TabsContent value="grupo">
           <ReporteGrupoTab />
+        </TabsContent>
+        <TabsContent value="general">
+          <ReporteGeneralTab />
         </TabsContent>
       </Tabs>
     </div>

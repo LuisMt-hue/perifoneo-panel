@@ -16,6 +16,7 @@ export interface ReporteItemDia {
   };
   totalHours: number;
   totalKm: number;
+  alerta?: boolean; // solo informe General: horas del día por encima del límite
 }
 
 export interface ReporteConfigState {
@@ -64,4 +65,34 @@ export interface PersonaResumen {
 export interface ResumenGrupo {
   grupo: { id: number; name: string };
   personas: PersonaResumen[];
+}
+
+/** Viajes que el informe General no contó por los criterios de filtrado. */
+export interface Excluidos {
+  viajes: number;
+  km: number;
+  horas: number;
+  motivos: Partial<Record<'distancia' | 'duracion' | 'lento' | 'rapido', number>>;
+}
+
+/** Fila de resumen de una persona en el informe General (ya filtrada). */
+export interface PersonaGeneral extends PersonaResumen {
+  zona: string;
+  alertas: number;
+  excluidos: Excluidos;
+}
+
+/** Umbrales aplicados por el servidor en el informe General. */
+export interface CriteriosGeneral {
+  minKm: number;
+  minMin: number;
+  minKmh: number;
+  maxKmh: number;
+  maxAccuracyM: number;
+  alertaMaxHorasDia: number;
+}
+
+export interface ResumenGeneral {
+  criterios: CriteriosGeneral;
+  personas: PersonaGeneral[];
 }

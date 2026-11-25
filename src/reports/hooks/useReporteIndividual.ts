@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { saveAs } from 'file-saver';
 import { obtenerDispositivosTraccar } from '../../shared/services/traccarCatalog';
-import { obtenerDiasReporte, descargarInformeDocx } from '../api';
+import { obtenerDiasReporte, descargarInformeDocx, descargarInformePdf } from '../api';
 import type { ReporteConfigState, ReporteItemDia } from '../types';
 
 export function useReporteIndividual() {
@@ -55,7 +55,7 @@ export function useReporteIndividual() {
   };
 
   // El backend arma mapas y .docx; aquí solo se pide y se descarga
-  const generarReporteDocx = async () => {
+  const generarReporte = async (formato: 'docx' | 'pdf') => {
     if (!config.deviceId) {
       alert('Por favor selecciona un perifoneador');
       return;
@@ -69,7 +69,7 @@ export function useReporteIndividual() {
     try {
       setGenerando(true);
       setProgresoMsg('Generando informe en el servidor...');
-      const { blob, filename } = await descargarInformeDocx(config.deviceId, dias);
+      const { blob, filename } = await (formato === 'pdf' ? descargarInformePdf : descargarInformeDocx)(config.deviceId, dias);
       saveAs(blob, filename);
     } catch (err: any) {
       console.error('Error generando reporte:', err);
@@ -92,6 +92,6 @@ export function useReporteIndividual() {
     seleccionarTodosLosDias,
     generando,
     progresoMsg,
-    generarReporteDocx,
+    generarReporte,
   };
 }

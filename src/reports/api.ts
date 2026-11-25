@@ -1,5 +1,5 @@
 import { buildTraccarUrl, getTraccarHeaders, fetchTraccarJson } from '../shared/services/traccarClient';
-import type { GrupoReporte, ReporteItemDia, ResumenGrupo } from './types';
+import type { GrupoReporte, ReporteItemDia, ResumenGeneral, ResumenGrupo } from './types';
 
 /**
  * Días con actividad (viajes válidos) de un dispositivo en un rango de fechas
@@ -33,6 +33,14 @@ export function descargarInformeDocx(deviceId: number, dias: string[]) {
   return descargarDocx('/api/reportes/individual', new URLSearchParams({ deviceId: String(deviceId), dias: dias.join(',') }));
 }
 
+/** Informe .pdf de una persona (solo mapas), generado en el backend. */
+export function descargarInformePdf(deviceId: number, dias: string[]) {
+  return descargarDocx(
+    '/api/reportes/individual',
+    new URLSearchParams({ deviceId: String(deviceId), dias: dias.join(','), formato: 'pdf' }),
+  );
+}
+
 /** Grupos de Traccar con al menos una persona. */
 export async function obtenerGruposReporte(): Promise<GrupoReporte[]> {
   return fetchTraccarJson<GrupoReporte[]>(buildTraccarUrl('/api/reportes/grupos'), {
@@ -55,4 +63,20 @@ export function descargarInformeGrupo(groupId: number, desde: string, hasta: str
   const params = new URLSearchParams({ groupId: String(groupId), desde, hasta });
   if (excluir.length) params.set('excluir', excluir.join(','));
   return descargarDocx('/api/reportes/grupo/informe', params);
+}
+
+/** Resumen de TODOS los perifoneadores con los criterios de filtrado aplicados (pestaña General). */
+export async function obtenerResumenGeneral(desde: string, hasta: string): Promise<ResumenGeneral> {
+  const params = new URLSearchParams({ desde, hasta });
+  return fetchTraccarJson<ResumenGeneral>(buildTraccarUrl(`/api/reportes/general/resumen?${params}`), {
+    method: 'GET',
+    headers: getTraccarHeaders(),
+  });
+}
+
+/** Informe .docx General (todos los perifoneadores, orden aleatorio); `excluir` son ids a omitir. */
+export function descargarInformeGeneral(desde: string, hasta: string, excluir: number[]) {
+  const params = new URLSearchParams({ desde, hasta });
+  if (excluir.length) params.set('excluir', excluir.join(','));
+  return descargarDocx('/api/reportes/general/informe', params);
 }

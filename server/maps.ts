@@ -5,9 +5,9 @@ import { horaPeruDe } from './util';
 import type { Punto, Viaje } from './queries';
 
 const TILE = 256;
-// 2:1 para llenar las celdas del informe (2 columnas x 2 filas por hoja)
-const W = 1280;
-const H = 640;
+// 1.625:1 para llenar las celdas del informe (2 columnas x 2 filas por hoja, sin tablas de texto)
+const W = 1300;
+const H = 800;
 const SUBS = ['a', 'b', 'c', 'd'];
 
 function deg2num(lat: number, lon: number, zoom: number): [number, number] {
@@ -36,7 +36,7 @@ async function getTile(z: number, x: number, y: number) {
   }
 }
 
-/** Mapa JPEG 1280x640 de un día: mañana azul, tarde naranja, inicio verde y fin rojo. */
+/** Mapa JPEG 1300x800 de un día: mañana azul, tarde naranja, inicio verde y fin rojo. */
 export async function renderMapaDia(puntos: Punto[], viajes: Viaje[], fecha: string): Promise<Buffer> {
   const out = createCanvas(W, H);
   const ctx = out.getContext('2d');
@@ -47,24 +47,47 @@ export async function renderMapaDia(puntos: Punto[], viajes: Viaje[], fecha: str
     return out.toBuffer('image/jpeg', 80);
   }
 
-  let minLat = Math.min(...puntos.map((p) => p.lat));
-  let maxLat = Math.max(...puntos.map((p) => p.lat));
-  let minLon = Math.min(...puntos.map((p) => p.lon));
-  let maxLon = Math.max(...puntos.map((p) => p.lon));
-  const mLat = Math.max((maxLat - minLat) * 0.12, 0.005);
-  const mLon = Math.max((maxLon - minLon) * 0.12, 0.005);
-  minLat -= mLat; maxLat += mLat; minLon -= mLon; maxLon += mLon;
+  // Límites del recorrido. Se recortan 0.2 % de puntos extremos por lado para que un salto GPS aislado
+  // no encoja todo el mapa; con pocos puntos equivale a usar todos.
+  const rango = (v: number[]): [number, number] => {
+    const o = [...v].sort((x, y) => x - y);
+    const k = Math.floor(o.length * 0.002);
+    return [o[k], o[o.length - 1 - k]];
+  };
+  let [minLat, maxLat] = rango(puntos.map((p) => p.lat));
+  let [minLon, maxLon] = rango(puntos.map((p) => p.lon));
+  // Tamaño mínimo (~660 m) para que un recorrido diminuto no se amplíe de más
+  const MIN_SPAN = 0.006;
+  if (maxLat - minLat < MIN_SPAN) { const c = (maxLat + minLat) / 2; minLat = c - MIN_SPAN / 2; maxLat = c + MIN_SPAN / 2; }
+  if (maxLon - minLon < MIN_SPAN) { const c = (maxLon + minLon) / 2; minLon = c - MIN_SPAN / 2; maxLon = c + MIN_SPAN / 2; }
 
-  let zoom = 14;
-  for (let z = 16; z >= 10; z--) {
-    const [x0, y1] = deg2num(maxLat, minLon, z);
-    const [x1, y0] = deg2num(minLat, maxLon, z);
-    if (Math.abs(x1 - x0) <= 6 && Math.abs(y1 - y0) <= 6) { zoom = z; break; }
+  // Zoom más alto en el que el recorrido (con 8 % de margen por lado) cabe en el cuadro; luego un ajuste
+  // de escala para llenarlo. Si sobra más de 1.45x se usa un zoom más y se reduce (más nítido).
+  const MARGEN = 1.16;
+  const medida = (z: number) => {
+    const [xa, ya] = deg2num(maxLat, minLon, z);
+    const [xb, yb] = deg2num(minLat, maxLon, z);
+    return { bw: Math.abs(xb - xa) * TILE * MARGEN, bh: Math.abs(yb - ya) * TILE * MARGEN };
+  };
+  let zoom = 10;
+  for (let z = 17; z >= 10; z--) {
+    const { bw, bh } = medida(z);
+    if (bw <= W && bh <= H) { zoom = z; break; }
   }
-  const [x0, y1] = deg2num(maxLat, minLon, zoom);
-  const [x1, y0] = deg2num(minLat, maxLon, zoom);
-  const xMin = Math.floor(Math.min(x0, x1)), xMax = Math.floor(Math.max(x0, x1));
-  const yMin = Math.floor(Math.min(y0, y1)), yMax = Math.floor(Math.max(y0, y1));
+  let { bw, bh } = medida(zoom);
+  let escala = Math.min(W / bw, H / bh);
+  if (escala > 1.45 && zoom < 17) {
+    zoom++;
+    ({ bw, bh } = medida(zoom));
+    escala = Math.min(W / bw, H / bh);
+  }
+
+  // Ventana visible (en píxeles del mundo a este zoom), centrada en el recorrido
+  const [cxt, cyt] = deg2num((minLat + maxLat) / 2, (minLon + maxLon) / 2, zoom);
+  const vw = W / escala, vh = H / escala;
+  const vx = cxt * TILE - vw / 2, vy = cyt * TILE - vh / 2;
+  const xMin = Math.floor(vx / TILE), xMax = Math.floor((vx + vw) / TILE);
+  const yMin = Math.floor(vy / TILE), yMax = Math.floor((vy + vh) / TILE);
 
   const full: Canvas = createCanvas((xMax - xMin + 1) * TILE, (yMax - yMin + 1) * TILE);
   const f = full.getContext('2d');
@@ -82,31 +105,23 @@ export async function renderMapaDia(puntos: Punto[], viajes: Viaje[], fecha: str
     return [(xt - xMin) * TILE, (yt - yMin) * TILE];
   };
 
-  for (const v of viajes) {
+  // Trazos y marcadores: el grosor se divide por la escala para que en la imagen final midan lo mismo
+  // Cada viaje se une con el anterior mediante una línea recta, así los saltos (pérdida de señal, huecos de
+  // 5 min o más) no dejan el recorrido cortado.
+  let previo: [number, number] | null = null;
+  for (const v of [...viajes].sort((a, b) => a.start - b.start)) {
     const tramo = puntos.filter((p) => p.t >= v.start && p.t <= v.end).map(px);
     if (tramo.length < 2) continue;
     const manana = horaPeruDe(v.start) < 12;
-    trazar(f, tramo, manana ? 'rgba(2, 132, 199, 0.4)' : 'rgba(234, 88, 12, 0.4)', 7);
-    trazar(f, tramo, manana ? '#0e74e0' : '#f97316', 4);
+    const linea = previo ? [previo, ...tramo] : tramo;
+    trazar(f, linea, manana ? 'rgba(2, 132, 199, 0.4)' : 'rgba(234, 88, 12, 0.4)', 7 / escala);
+    trazar(f, linea, manana ? '#0e74e0' : '#f97316', 4 / escala);
+    previo = tramo[tramo.length - 1];
   }
+  marcador(f, px(puntos[0]), '#10b981', escala);
+  marcador(f, px(puntos[puntos.length - 1]), '#ef4444', escala);
 
-  const all = puntos.map(px);
-  marcador(f, all[0], '#10b981');
-  marcador(f, all[all.length - 1], '#ef4444');
-
-  // Recorte 2:1 centrado en el promedio de los puntos
-  const aspect = W / H;
-  let sx = 0, sy = 0, sw = full.width, sh = full.height;
-  if (full.width / full.height > aspect) {
-    sw = Math.round(full.height * aspect);
-    const avg = all.reduce((a, p) => a + p[0], 0) / all.length;
-    sx = Math.max(0, Math.min(Math.round(avg - sw / 2), full.width - sw));
-  } else {
-    sh = Math.round(full.width / aspect);
-    const avg = all.reduce((a, p) => a + p[1], 0) / all.length;
-    sy = Math.max(0, Math.min(Math.round(avg - sh / 2), full.height - sh));
-  }
-  ctx.drawImage(full, sx, sy, sw, sh, 0, 0, W, H);
+  ctx.drawImage(full, vx - xMin * TILE, vy - yMin * TILE, vw, vh, 0, 0, W, H);
   badgeFecha(ctx, fecha);
   return out.toBuffer('image/jpeg', 80);
 }
@@ -121,12 +136,12 @@ function trazar(c: SKRSContext2D, pts: [number, number][], color: string, w: num
   c.stroke();
 }
 
-function marcador(c: SKRSContext2D, [x, y]: [number, number], color: string) {
+function marcador(c: SKRSContext2D, [x, y]: [number, number], color: string, escala = 1) {
   c.beginPath();
-  c.arc(x, y, 7, 0, Math.PI * 2);
+  c.arc(x, y, 7 / escala, 0, Math.PI * 2);
   c.fillStyle = color;
   c.fill();
-  c.lineWidth = 2;
+  c.lineWidth = 2 / escala;
   c.strokeStyle = '#fff';
   c.stroke();
 }
