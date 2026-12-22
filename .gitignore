@@ -52,3 +52,23 @@ ublockdns-account.txt
 # Claude Code: worktrees y ajustes locales
 .claude/worktrees/
 .claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Material de trabajo con datos personales (Excel, informes, fotos, redacción)
+/armedreport/
+/redaccion/
+*.xlsx
+/Informe_*.docx
+/Informe_*.pdf
+
+# Datos personales generados desde el Excel (regenerar con: bun scripts/generar-sectores.ts)
+/server/data/sectores.json
+
+# Scripts de un solo uso para completar informes (contienen DNI, teléfonos y placas)
+/scripts/informe/
+
+# Imagen de la BD: el dump se copia aquí antes de construirla
+/db/image/*.sql.gz
