@@ -1,108 +1,104 @@
 import { config } from './config';
-import { calcularViajes, clasificarViaje, getPuntos, type MotivoExclusion, type Punto, type Viaje } from './queries';
+import { viajesTraccar } from './traccar';
+import { calcularViajes, getPuntos, type Punto, type Viaje } from './queries';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const OFF = config.tzOffsetHours * HOUR; // -5h
 
-export interface Turno { interval: string; hours: number; km: number; active: boolean }
 export interface ReporteItemDia {
   date: string;   // DD/MM/AAAA
   dayStr: string; // YYYY-MM-DD
   selected: boolean;
-  manana: Turno;
-  tarde: Turno;
+  viajes: number;       // cantidad de viajes del día
   totalHours: number;
+  totalMinutes: number;
   totalKm: number;
+  avgKmh: number;       // velocidad media = km totales / tiempo total en movimiento
   alerta?: boolean; // solo informe «General»: las horas del día superan el límite de alerta
 }
-
-/** Viajes que el informe «General» no contó, con el motivo. */
-export interface Excluidos {
-  viajes: number;
-  km: number;
-  horas: number;
-  motivos: Partial<Record<MotivoExclusion, number>>;
-}
-const sinExcluidos = (): Excluidos => ({ viajes: 0, km: 0, horas: 0, motivos: {} });
 
 /** Inicio (UTC ms) del día peruano YYYY-MM-DD. */
 export const inicioDia = (dayStr: string) => Date.parse(`${dayStr}T00:00:00Z`) - OFF;
 /** Fecha peruana YYYY-MM-DD de un instante UTC. */
 export const diaPeru = (ms: number) => new Date(ms + OFF).toISOString().slice(0, 10);
-const horaPeru = (ms: number) => new Date(ms + OFF).getUTCHours();
-const hhmm = (ms: number) => {
-  const d = new Date(ms + OFF);
-  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-};
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-function turno(vs: Viaje[]): Turno {
-  if (vs.length === 0) return { interval: 'Sin actividad', hours: 0, km: 0, active: false };
-  const min = Math.min(...vs.map((v) => v.start));
-  const max = Math.max(...vs.map((v) => v.end));
-  return {
-    interval: `${hhmm(min)}–${hhmm(max)}`,
-    hours: r1(vs.reduce((a, v) => a + v.durMs, 0) / HOUR),
-    km: r1(vs.reduce((a, v) => a + v.distM, 0) / 1000),
-    active: true,
-  };
+/** Un viaje de Traccar se parte donde el equipo estuvo 2 h o más sin enviar datos (apagado / sin señal). */
+const MAX_HUECO_MS = 2 * HOUR;
+
+/**
+ * Traccar a veces no cierra un viaje cuando el equipo deja de reportar: un viaje puede durar 74 h con 72 h de
+ * huecos. Cada viaje se parte en esos huecos para que el tiempo cuente solo los tramos con datos. Los km se
+ * conservan: lo recorrido durante un hueco (odómetro) se suma al tramo que le sigue.
+ */
+function partirPorHuecos(viajes: Viaje[], pts: Punto[]): Viaje[] {
+  const out: Viaje[] = [];
+  for (const v of viajes) {
+    const dentro = pts.filter((p) => p.t >= v.start && p.t <= v.end);
+    if (dentro.length < 2) { out.push(v); continue; }
+    const cortes = [0];
+    for (let i = 1; i < dentro.length; i++) if (dentro[i].t - dentro[i - 1].t >= MAX_HUECO_MS) cortes.push(i);
+    if (cortes.length === 1) { out.push(v); continue; }
+    cortes.push(dentro.length);
+    let tdPrev = dentro[0].td;
+    for (let k = 0; k < cortes.length - 1; k++) {
+      const a = dentro[cortes[k]], b = dentro[cortes[k + 1] - 1];
+      const distM = tdPrev != null && b.td != null ? Math.max(0, b.td - tdPrev) : k === 0 ? v.distM : 0;
+      const durMs = b.t - a.t;
+      if (durMs <= 0) continue; // punto suelto tras un hueco: su recorrido pasa al tramo siguiente
+      tdPrev = b.td ?? tdPrev;
+      out.push({ start: a.t, end: b.t, distM, durMs, avgKmh: durMs > 0 ? distM / 1000 / (durMs / HOUR) : 0, maxKmh: v.maxKmh });
+    }
+  }
+  return out;
 }
 
 /**
- * Viajes del rango agrupados por día peruano (según la hora de inicio).
- * Con `filtrar` (solo informe «General») se aplican los criterios anti-engaño: los viajes
- * descartados se acumulan en `excluidos` en vez de entrar a `porDia`.
+ * Viajes del rango agrupados por día peruano (según la hora de inicio). Salen de Traccar (igual que
+ * «Informes > Viajes»); si no responde, del cálculo local. Los mapas usan TODOS los puntos, también los `valid = 0`.
  */
-async function viajesPorDia(deviceId: number, desde: string, hasta: string, filtrar = false) {
+async function viajesPorDia(deviceId: number, desde: string, hasta: string, auth: string | null = null) {
   const from = inicioDia(desde);
   const to = inicioDia(hasta) + DAY; // hasta inclusive
-  // Mapas: siempre con TODOS los puntos (también los `valid = 0`) y viajes; no se filtran
-  const ptsMapa = await getPuntos(deviceId, from, to, undefined, false);
+  // Base de datos y Traccar en paralelo
+  const [ptsMapa, deTraccar] = await Promise.all([
+    getPuntos(deviceId, from, to, undefined, false),
+    auth ? viajesTraccar(auth, deviceId, from, to) : Promise.resolve(null),
+  ]);
+  const local = calcularViajes(ptsMapa);
   const porDiaMapa = new Map<string, Viaje[]>();
-  for (const v of calcularViajes(ptsMapa)) {
+  for (const v of local) {
     const d = diaPeru(v.start);
     (porDiaMapa.get(d) ?? porDiaMapa.set(d, []).get(d)!).push(v);
   }
-  // Tablas: con los criterios (y solo posiciones válidas) si `filtrar`; sin filtrar es idéntico a los datos del mapa
-  const pts = filtrar ? await getPuntos(deviceId, from, to, config.filtros.maxAccuracyM) : ptsMapa;
   const porDia = new Map<string, Viaje[]>();
-  const excluidos = sinExcluidos();
-  for (const v of calcularViajes(pts)) {
-    const motivo = filtrar ? clasificarViaje(v) : null;
-    if (motivo) {
-      excluidos.viajes++;
-      excluidos.km += v.distM / 1000;
-      excluidos.horas += v.durMs / HOUR;
-      excluidos.motivos[motivo] = (excluidos.motivos[motivo] ?? 0) + 1;
-      continue;
-    }
+  for (const v of deTraccar ? partirPorHuecos(deTraccar, ptsMapa) : local) {
     const d = diaPeru(v.start);
     (porDia.get(d) ?? porDia.set(d, []).get(d)!).push(v);
   }
-  excluidos.km = r1(excluidos.km);
-  excluidos.horas = r1(excluidos.horas);
-  return { pts, porDia, excluidos, ptsMapa, porDiaMapa };
+  return { porDia, ptsMapa, porDiaMapa };
 }
 
 function itemDia(dayStr: string, vs: Viaje[], selected = false, conAlerta = false): ReporteItemDia {
-  const manana = turno(vs.filter((v) => horaPeru(v.start) < 12));
-  const tarde = turno(vs.filter((v) => horaPeru(v.start) >= 12));
+  const durMs = vs.reduce((a, v) => a + v.durMs, 0);
+  const distM = vs.reduce((a, v) => a + v.distM, 0);
   const [y, m, d] = dayStr.split('-');
   return {
     date: `${d}/${m}/${y}`,
     dayStr,
     selected,
-    manana,
-    tarde,
-    totalHours: r1(manana.hours + tarde.hours),
-    totalKm: r1(manana.km + tarde.km),
-    ...(conAlerta ? { alerta: manana.hours + tarde.hours > config.alertaMaxHorasDia } : {}),
+    viajes: vs.length,
+    totalHours: r1(durMs / HOUR),
+    totalMinutes: Math.round(durMs / 60_000),
+    totalKm: r1(distM / 1000),
+    avgKmh: durMs > 0 ? r1(distM / 1000 / (durMs / HOUR)) : 0,
+    ...(conAlerta ? { alerta: durMs / HOUR > config.alertaMaxHorasDia } : {}),
   };
 }
 
-export async function diasDisponibles(deviceId: number, desde: string, hasta: string) {
-  const { porDia } = await viajesPorDia(deviceId, desde, hasta);
+export async function diasDisponibles(deviceId: number, desde: string, hasta: string, auth: string | null = null) {
+  const { porDia } = await viajesPorDia(deviceId, desde, hasta, auth);
   return [...porDia.keys()].sort().map((d) => itemDia(d, porDia.get(d)!));
 }
 
@@ -112,7 +108,7 @@ export interface DiaParaMapa {
   viajes: Viaje[];
 }
 
-/** `item` sale de los viajes de las tablas (filtrados); `puntos`/`viajes` son los del mapa (sin filtrar). */
+/** `item` sale de los viajes de las tablas (viajes de Traccar); `puntos`/`viajes` son los del mapa (todos los puntos). */
 function armarDia(d: string, v: Awaited<ReturnType<typeof viajesPorDia>>, selected = true, conAlerta = false): DiaParaMapa {
   const ini = inicioDia(d);
   return {
@@ -123,35 +119,60 @@ function armarDia(d: string, v: Awaited<ReturnType<typeof viajesPorDia>>, select
 }
 
 /** Datos de los días pedidos con UNA sola consulta a la BD. */
-export async function datosDias(deviceId: number, dias: string[]): Promise<DiaParaMapa[]> {
+export async function datosDias(deviceId: number, dias: string[], auth: string | null = null): Promise<DiaParaMapa[]> {
   const orden = [...dias].sort();
-  const v = await viajesPorDia(deviceId, orden[0], orden[orden.length - 1]);
+  const v = await viajesPorDia(deviceId, orden[0], orden[orden.length - 1], auth);
   return orden.map((d) => armarDia(d, v));
 }
 
 export interface ResumenPersona {
   dias: number;   // días con actividad incluidos en el informe
+  viajes: number;
   horas: number;
+  minutos: number;
   km: number;
+  avgKmh: number; // velocidad media = km / tiempo en movimiento
   diasElegidos: string[]; // YYYY-MM-DD
   alertas?: number;       // solo «General»: días que superan el límite de horas
-  excluidos?: Excluidos;  // solo «General»: viajes descartados por los criterios
 }
 
 /**
- * Informe de grupo: de cada persona entran TODOS los días con actividad del periodo.
- * Con `filtrar` (informe «General») se aplican los criterios anti-engaño y se calculan alertas/excluidos.
+ * Informe de grupo / «General»: de cada persona entran TODOS los días con actividad del periodo.
+ * Con `general` se calculan además las alertas de días que superan el límite de horas.
  */
-export async function datosPersona(deviceId: number, desde: string, hasta: string, filtrar = false) {
-  const v = await viajesPorDia(deviceId, desde, hasta, filtrar);
-  const { excluidos } = v;
-  const elegidos = [...v.porDia.keys()].sort().map((d) => armarDia(d, v, true, filtrar));
+export async function datosPersona(deviceId: number, desde: string, hasta: string, general = false, auth: string | null = null) {
+  const v = await viajesPorDia(deviceId, desde, hasta, auth);
+  const elegidos = [...v.porDia.keys()].sort().map((d) => armarDia(d, v, true, general));
+  const minutos = elegidos.reduce((a, d) => a + d.item.totalMinutes, 0);
+  const km = r1(elegidos.reduce((a, d) => a + d.item.totalKm, 0));
   const resumen: ResumenPersona = {
     dias: elegidos.length,
+    viajes: elegidos.reduce((a, d) => a + d.item.viajes, 0),
     horas: r1(elegidos.reduce((a, d) => a + d.item.totalHours, 0)),
-    km: r1(elegidos.reduce((a, d) => a + d.item.totalKm, 0)),
+    minutos,
+    km,
+    avgKmh: minutos > 0 ? r1(km / (minutos / 60)) : 0,
     diasElegidos: elegidos.map((d) => d.item.dayStr),
-    ...(filtrar ? { alertas: elegidos.filter((d) => d.item.alerta).length, excluidos } : {}),
+    ...(general ? { alertas: elegidos.filter((d) => d.item.alerta).length } : {}),
   };
   return { resumen, datos: elegidos };
+}
+
+// Resúmenes en memoria (por dispositivo y rango): el mismo cálculo no se repite si el usuario cambia de pestaña o
+// de fechas y vuelve, y una petición cancelada por el navegador deja su resultado listo para la siguiente.
+// Se guarda la promesa, así que las peticiones simultáneas comparten el mismo cálculo.
+const TTL_RESUMEN_MS = 5 * 60_000;       // el rango incluye hoy: los datos aún cambian
+const TTL_RESUMEN_CERRADO_MS = 60 * 60_000; // el rango ya terminó: los datos no cambian
+const resumenes = new Map<string, { hasta: number; p: Promise<ResumenPersona> }>();
+
+export function resumenPersona(deviceId: number, desde: string, hasta: string, general: boolean, auth: string | null): Promise<ResumenPersona> {
+  const k = `${deviceId}|${desde}|${hasta}|${general}`;
+  const hit = resumenes.get(k);
+  if (hit && hit.hasta > Date.now()) return hit.p;
+  const p = datosPersona(deviceId, desde, hasta, general, auth).then((r) => r.resumen);
+  const cerrado = hasta < diaPeru(Date.now());
+  resumenes.set(k, { hasta: Date.now() + (cerrado ? TTL_RESUMEN_CERRADO_MS : TTL_RESUMEN_MS), p });
+  p.catch(() => resumenes.delete(k)); // un fallo no se guarda
+  for (const [key, v] of resumenes) if (v.hasta <= Date.now()) resumenes.delete(key);
+  return p;
 }

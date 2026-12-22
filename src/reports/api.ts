@@ -28,17 +28,15 @@ async function descargarDocx(path: string, params: URLSearchParams): Promise<{ b
   return { blob: await res.blob(), filename };
 }
 
-/** Informe .docx de una persona (mapas incluidos), generado en el backend. */
-export function descargarInformeDocx(deviceId: number, dias: string[]) {
-  return descargarDocx('/api/reportes/individual', new URLSearchParams({ deviceId: String(deviceId), dias: dias.join(',') }));
-}
-
-/** Informe .pdf de una persona (solo mapas), generado en el backend. */
-export function descargarInformePdf(deviceId: number, dias: string[]) {
-  return descargarDocx(
-    '/api/reportes/individual',
-    new URLSearchParams({ deviceId: String(deviceId), dias: dias.join(','), formato: 'pdf' }),
-  );
+/**
+ * Informe de una persona (mapas e imagen de su zona incluidos), generado en el backend.
+ * `resumen` false quita las tablas de resumen total y por día.
+ */
+export function descargarInformeIndividual(deviceId: number, dias: string[], formato: 'docx' | 'pdf', resumen: boolean) {
+  const params = new URLSearchParams({ deviceId: String(deviceId), dias: dias.join(',') });
+  if (formato === 'pdf') params.set('formato', 'pdf');
+  if (!resumen) params.set('resumen', '0');
+  return descargarDocx('/api/reportes/individual', params);
 }
 
 /** Grupos de Traccar con al menos una persona. */
@@ -65,7 +63,7 @@ export function descargarInformeGrupo(groupId: number, desde: string, hasta: str
   return descargarDocx('/api/reportes/grupo/informe', params);
 }
 
-/** Resumen de TODOS los perifoneadores con los criterios de filtrado aplicados (pestaña General). */
+/** Resumen de TODOS los perifoneadores (pestaña General). */
 export async function obtenerResumenGeneral(desde: string, hasta: string): Promise<ResumenGeneral> {
   const params = new URLSearchParams({ desde, hasta });
   return fetchTraccarJson<ResumenGeneral>(buildTraccarUrl(`/api/reportes/general/resumen?${params}`), {

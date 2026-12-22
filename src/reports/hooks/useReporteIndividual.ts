@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { saveAs } from 'file-saver';
 import { obtenerDispositivosTraccar } from '../../shared/services/traccarCatalog';
-import { obtenerDiasReporte, descargarInformeDocx, descargarInformePdf } from '../api';
+import { obtenerDiasReporte, descargarInformeIndividual } from '../api';
 import type { ReporteConfigState, ReporteItemDia } from '../types';
+
+/** Igual que MAX_DIAS_INDIVIDUAL del servidor (un mapa a hoja completa por día). */
+const MAX_DIAS_INFORME = 120;
 
 export function useReporteIndividual() {
   // Estado de configuración
@@ -12,6 +15,7 @@ export function useReporteIndividual() {
     fechaInicio: '2026-10-24',
     fechaFin: '2026-10-31',
     diasSeleccionados: [],
+    incluirResumen: true,
   });
 
   const [generando, setGenerando] = useState(false);
@@ -65,11 +69,15 @@ export function useReporteIndividual() {
       alert('Por favor selecciona al menos 1 día');
       return;
     }
+    if (dias.length > MAX_DIAS_INFORME) {
+      alert(`Seleccionaste ${dias.length} días; el máximo por informe es ${MAX_DIAS_INFORME}. Acorta el periodo o desmarca algunos días.`);
+      return;
+    }
 
     try {
       setGenerando(true);
       setProgresoMsg('Generando informe en el servidor...');
-      const { blob, filename } = await (formato === 'pdf' ? descargarInformePdf : descargarInformeDocx)(config.deviceId, dias);
+      const { blob, filename } = await descargarInformeIndividual(config.deviceId, dias, formato, config.incluirResumen);
       saveAs(blob, filename);
     } catch (err: any) {
       console.error('Error generando reporte:', err);

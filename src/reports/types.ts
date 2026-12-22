@@ -2,20 +2,11 @@ export interface ReporteItemDia {
   date: string;       // DD/MM/AAAA
   dayStr: string;     // YYYY-MM-DD
   selected: boolean;
-  manana: {
-    interval: string;
-    hours: number;
-    km: number;
-    active: boolean;
-  };
-  tarde: {
-    interval: string;
-    hours: number;
-    km: number;
-    active: boolean;
-  };
+  viajes: number;
   totalHours: number;
+  totalMinutes: number;
   totalKm: number;
+  avgKmh: number;     // velocidad media (km/h)
   alerta?: boolean; // solo informe General: horas del día por encima del límite
 }
 
@@ -24,6 +15,8 @@ export interface ReporteConfigState {
   fechaInicio: string;  // YYYY-MM-DD
   fechaFin: string;     // YYYY-MM-DD
   diasSeleccionados: string[]; // array de YYYY-MM-DD (máximo 6 para una hoja)
+  /** Incluir en el informe las tablas «Resumen total del periodo» y «Resumen por día». */
+  incluirResumen: boolean;
 }
 
 export interface ReporteGeneradoData {
@@ -57,8 +50,11 @@ export interface PersonaResumen {
   uniqueId: string;
   phone: string;
   dias: number;   // días con actividad incluidos en el informe
+  viajes: number;
   horas: number;
+  minutos: number;
   km: number;
+  avgKmh: number; // velocidad media (km/h)
   diasElegidos: string[]; // YYYY-MM-DD
 }
 
@@ -67,28 +63,14 @@ export interface ResumenGrupo {
   personas: PersonaResumen[];
 }
 
-/** Viajes que el informe General no contó por los criterios de filtrado. */
-export interface Excluidos {
-  viajes: number;
-  km: number;
-  horas: number;
-  motivos: Partial<Record<'distancia' | 'duracion' | 'lento' | 'rapido', number>>;
-}
-
-/** Fila de resumen de una persona en el informe General (ya filtrada). */
+/** Fila de resumen de una persona en el informe General. */
 export interface PersonaGeneral extends PersonaResumen {
   zona: string;
   alertas: number;
-  excluidos: Excluidos;
 }
 
-/** Umbrales aplicados por el servidor en el informe General. */
+/** Parámetros del informe General. */
 export interface CriteriosGeneral {
-  minKm: number;
-  minMin: number;
-  minKmh: number;
-  maxKmh: number;
-  maxAccuracyM: number;
   alertaMaxHorasDia: number;
 }
 

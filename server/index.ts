@@ -1,24 +1,30 @@
 import { config } from './config';
+import { porApellido } from './util';
 import { puedeVerDispositivo } from './auth';
-import { getDispositivo, getNombreGrupo, type Dispositivo } from './queries';
-import { datosDias, datosPersona, diasDisponibles } from './reports';
+import { getDispositivo, getGeocercasDispositivo, getNombreGrupo, type Dispositivo } from './queries';
+import { datosDias, datosPersona, diasDisponibles, resumenPersona } from './reports';
 import { renderMapaDia } from './maps';
 import { generarPdfIndividual } from './pdf';
 import { generarDocx, type PersonaInforme } from './docx';
+import { generarDocxIndividual } from './docx-individual';
+import { imagenesZona } from './zonas';
 import { listarDispositivos, listarGrupos } from './traccar';
+import { apiLocal, snapshotSocket } from './local-api';
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Máximo de días (un mapa a hoja completa por día) en un informe individual. */
+const MAX_DIAS_INDIVIDUAL = 120;
 
 /** Ejecuta `fn` sobre `items` con a lo sumo `n` tareas a la vez, conservando el orden. */
-async function conLimite<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+async function conLimite<T, R>(items: T[], n: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
   await Promise.all(
     Array.from({ length: Math.min(n, items.length) }, async () => {
       while (i < items.length) {
         const k = i++;
-        out[k] = await fn(items[k]);
+        out[k] = await fn(items[k], k);
       }
     }),
   );
@@ -56,13 +62,13 @@ async function apiGrupos(req: Request, url: URL): Promise<Response> {
   const desde = url.searchParams.get('desde') ?? '';
   const hasta = url.searchParams.get('hasta') ?? '';
   if (!DAY_RE.test(desde) || !DAY_RE.test(hasta) || desde > hasta) return json({ error: 'Rango inválido' }, 400);
-  const miembros = dispositivos.filter((d) => d.groupId === groupId).sort((a, b) => a.name.localeCompare(b.name));
+  const miembros = dispositivos.filter((d) => d.groupId === groupId).sort(porApellido);
 
   // GET /api/reportes/grupo/resumen -> una fila por persona (días, horas, km)
   if (url.pathname === '/api/reportes/grupo/resumen') {
-    const personas = await conLimite(miembros, 4, async (d) => ({
+    const personas = await conLimite(miembros, 6, async (d) => ({
       id: d.id, name: d.name, uniqueId: d.uniqueId, phone: d.phone ?? '',
-      ...(await datosPersona(d.id, desde, hasta)).resumen,
+      ...(await resumenPersona(d.id, desde, hasta, false, auth)),
     }));
     return json({ grupo: { id: grupo.id, name: grupo.name }, personas });
   }
@@ -71,14 +77,14 @@ async function apiGrupos(req: Request, url: URL): Promise<Response> {
   if (url.pathname === '/api/reportes/grupo/informe') {
     const excluir = new Set((url.searchParams.get('excluir') ?? '').split(',').filter(Boolean).map(Number));
     const elegidos = miembros.filter((d) => !excluir.has(d.id));
-    const datos = (await conLimite(elegidos, 4, async (d) => ({ d, ...(await datosPersona(d.id, desde, hasta)) }))).filter(
+    const datos = (await conLimite(elegidos, 4, async (d) => ({ d, ...(await datosPersona(d.id, desde, hasta, false, auth)) }))).filter(
       (x) => x.datos.length > 0,
     );
     if (datos.length === 0) return json({ error: 'Ninguna persona tiene actividad en el periodo' }, 400);
 
     // Todos los mapas del grupo, con a lo sumo 4 renders a la vez
     const trabajos = datos.flatMap((x, k) => x.datos.map((dia, j) => ({ k, j, dia })));
-    const imagenes = await conLimite(trabajos, 4, (t) => renderMapaDia(t.dia.puntos, t.dia.viajes, t.dia.item.date));
+    const imagenes = await conLimite(trabajos, 4, (t) => renderMapaDia(t.dia.puntos, t.dia.item.date, t.j === 0));
     const personas: PersonaInforme[] = datos.map((x) => ({
       device: { id: x.d.id, name: x.d.name, uniqueId: x.d.uniqueId, phone: x.d.phone ?? '', model: x.d.model ?? '' } as Dispositivo,
       dias: x.datos.map((dia) => dia.item),
@@ -92,17 +98,11 @@ async function apiGrupos(req: Request, url: URL): Promise<Response> {
   return json({ error: 'No encontrado' }, 404);
 }
 
-/** Orden aleatorio (Fisher–Yates) sin modificar el arreglo original. */
-function barajar<T>(items: T[]): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+/** Orden por base y, dentro de cada base, por apellido. */
+const porBase = (a: { zona: string; name: string }, b: { zona: string; name: string }) =>
+  a.zona.localeCompare(b.zona, 'es') || porApellido(a, b);
 
-/** Informe «General»: todos los perifoneadores, con los criterios anti-engaño aplicados. */
+/** Informe «General»: todos los perifoneadores; viajes de Traccar y alerta por días con demasiadas horas. */
 async function apiGeneral(req: Request, url: URL): Promise<Response> {
   const auth = req.headers.get('authorization');
   const [grupos, dispositivos] = await Promise.all([listarGrupos(auth), listarDispositivos(auth)]);
@@ -111,38 +111,36 @@ async function apiGeneral(req: Request, url: URL): Promise<Response> {
   const hasta = url.searchParams.get('hasta') ?? '';
   if (!DAY_RE.test(desde) || !DAY_RE.test(hasta) || desde > hasta) return json({ error: 'Rango inválido' }, 400);
   const zonaDe = (groupId?: number) => grupos.find((g) => g.id === groupId)?.name ?? 'SIN GRUPO';
-  const todos = [...dispositivos].sort((a, b) => a.name.localeCompare(b.name));
+  const todos = dispositivos.map((d) => ({ ...d, zona: zonaDe(d.groupId) })).sort(porBase); // por base
 
-  // GET /api/reportes/general/resumen -> una fila por perifoneador (ya filtrada)
+  // GET /api/reportes/general/resumen -> una fila por perifoneador
   if (url.pathname === '/api/reportes/general/resumen') {
-    const personas = await conLimite(todos, 4, async (d) => ({
-      id: d.id, name: d.name, uniqueId: d.uniqueId, phone: d.phone ?? '', zona: zonaDe(d.groupId),
-      ...(await datosPersona(d.id, desde, hasta, true)).resumen,
+    const personas = await conLimite(todos, 12, async (d) => ({
+      id: d.id, name: d.name, uniqueId: d.uniqueId, phone: d.phone ?? '', zona: d.zona,
+      ...(await resumenPersona(d.id, desde, hasta, true, auth)),
     }));
     return json({
-      criterios: { ...config.filtros, alertaMaxHorasDia: config.alertaMaxHorasDia },
+      criterios: { alertaMaxHorasDia: config.alertaMaxHorasDia },
       personas,
     });
   }
 
-  // GET /api/reportes/general/informe?...&excluir=1,2 -> .docx con todos, en orden aleatorio
+  // GET /api/reportes/general/informe?...&excluir=1,2 -> .docx con todos, ordenados por base
   if (url.pathname === '/api/reportes/general/informe') {
     const excluir = new Set((url.searchParams.get('excluir') ?? '').split(',').filter(Boolean).map(Number));
     const elegidos = todos.filter((d) => !excluir.has(d.id));
-    const datos = (await conLimite(elegidos, 4, async (d) => ({ d, ...(await datosPersona(d.id, desde, hasta, true)) }))).filter(
+    const datos = (await conLimite(elegidos, 12, async (d) => ({ d, ...(await datosPersona(d.id, desde, hasta, true, auth)) }))).filter(
       (x) => x.datos.length > 0,
     );
     if (datos.length === 0) return json({ error: 'Ninguna persona tiene actividad en el periodo' }, 400);
 
-    const orden = barajar(datos); // mismo orden en la Tabla 1 y en los detalles
-    const trabajos = orden.flatMap((x, k) => x.datos.map((dia, j) => ({ k, j, dia })));
-    const imagenes = await conLimite(trabajos, 4, (t) => renderMapaDia(t.dia.puntos, t.dia.viajes, t.dia.item.date));
-    const personas: PersonaInforme[] = orden.map((x) => ({
+    const trabajos = datos.flatMap((x, k) => x.datos.map((dia, j) => ({ k, j, dia })));
+    const imagenes = await conLimite(trabajos, 4, (t) => renderMapaDia(t.dia.puntos, t.dia.item.date, t.j === 0, 1, [], 'fino'));
+    const personas: PersonaInforme[] = datos.map((x) => ({
       device: { id: x.d.id, name: x.d.name, uniqueId: x.d.uniqueId, phone: x.d.phone ?? '', model: x.d.model ?? '' } as Dispositivo,
       dias: x.datos.map((dia) => dia.item),
       mapas: [],
-      zona: zonaDe(x.d.groupId),
-      excluidos: x.resumen.excluidos,
+      zona: x.d.zona,
     }));
     trabajos.forEach((t, i) => (personas[t.k].mapas[t.j] = imagenes[i]));
 
@@ -162,24 +160,32 @@ async function apiReportes(req: Request, url: URL): Promise<Response> {
     const desde = url.searchParams.get('desde') ?? '';
     const hasta = url.searchParams.get('hasta') ?? '';
     if (!DAY_RE.test(desde) || !DAY_RE.test(hasta) || desde > hasta) return json({ error: 'Rango inválido' }, 400);
-    return json(await diasDisponibles(deviceId, desde, hasta));
+    return json(await diasDisponibles(deviceId, desde, hasta, req.headers.get('authorization')));
   }
 
   // GET /api/reportes/individual?deviceId=&dias=2026-10-24,2026-10-25[&formato=pdf]  -> .docx (o .pdf)
   if (url.pathname === '/api/reportes/individual') {
     const dias = (url.searchParams.get('dias') ?? '').split(',').filter(Boolean);
-    if (dias.length === 0 || dias.length > 62 || !dias.every((d) => DAY_RE.test(d))) {
-      return json({ error: 'Indica entre 1 y 62 días (YYYY-MM-DD)' }, 400);
+    if (dias.length === 0) return json({ error: 'Selecciona al menos 1 día' }, 400);
+    if (dias.length > MAX_DIAS_INDIVIDUAL) {
+      return json({ error: `Seleccionaste ${dias.length} días; el máximo por informe es ${MAX_DIAS_INDIVIDUAL}` }, 400);
     }
+    if (!dias.every((d) => DAY_RE.test(d))) return json({ error: 'Formato de día inválido (YYYY-MM-DD)' }, 400);
     const device = await getDispositivo(deviceId);
     if (!device) return json({ error: 'Dispositivo no encontrado' }, 404);
 
-    const datos = await datosDias(deviceId, dias);
-    const mapas = await conLimite(datos, 3, (d) => renderMapaDia(d.puntos, d.viajes, d.item.date));
-    const zona = (await getNombreGrupo(deviceId)) ?? config.zonaDefecto;
+    const datos = await datosDias(deviceId, dias, req.headers.get('authorization'));
+    // Mapas a hoja completa: al doble de resolución para que se vean nítidos
+    // Con su geocerca asignada (tc_device_geofence o atributo «geocerca») marcada en cada mapa
+    const geocercas = await getGeocercasDispositivo(device);
+    const mapas = await conLimite(datos, 3, (d, i) => renderMapaDia(d.puntos, d.item.date, i === 0, 2, geocercas));
+    const grupo = await getNombreGrupo(deviceId);
+    const zona = grupo ?? config.zonaDefecto;
     const items = datos.map((d) => d.item);
+    // ?resumen=0 quita las tablas de resumen total y por día
+    const opciones = { resumen: url.searchParams.get('resumen') !== '0', zonas: await imagenesZona(device, grupo) };
     if (url.searchParams.get('formato') === 'pdf') {
-      const pdf = generarPdfIndividual(zona, device, items, mapas);
+      const pdf = generarPdfIndividual(zona, device, items, mapas, opciones);
       return new Response(pdf, {
         headers: {
           'Content-Type': 'application/pdf',
@@ -187,8 +193,8 @@ async function apiReportes(req: Request, url: URL): Promise<Response> {
         },
       });
     }
-    // Informe individual: sin la tabla de horas/km por día (solo resumen y mapas)
-    const docx = await generarDocx(zona, items[0].dayStr, items[items.length - 1].dayStr, [{ device, dias: items, mapas }], false, false);
+    // Informe individual: datos, resúmenes, imagen de zona y mapas
+    const docx = await generarDocxIndividual(zona, device, items, mapas, opciones);
     return docxResponse(docx, `Informe_Perifoneo_${device.uniqueId}_${items[0].dayStr}.docx`);
   }
   return json({ error: 'No encontrado' }, 404);
@@ -217,11 +223,11 @@ async function estatico(pathname: string): Promise<Response> {
   return new Response(file, { headers });
 }
 
-type WsData = { upstream?: WebSocket; queue: (string | Buffer)[]; path: string; cookie: string | null };
+type WsData = { timer?: ReturnType<typeof setInterval>; upstream?: WebSocket; queue: (string | Buffer)[]; path: string; cookie: string | null };
 
 const server = Bun.serve<WsData>({
   port: config.port,
-  idleTimeout: 120,
+  idleTimeout: 255, // el máximo de Bun: el informe «General» puede tardar varios minutos
   async fetch(req, srv) {
     const url = new URL(req.url);
     try {
@@ -233,7 +239,7 @@ const server = Bun.serve<WsData>({
       if (url.pathname === '/api/reportes/grupos' || url.pathname.startsWith('/api/reportes/grupo/')) return await apiGrupos(req, url);
       if (url.pathname.startsWith('/api/reportes/general/')) return await apiGeneral(req, url);
       if (url.pathname.startsWith('/api/reportes/')) return await apiReportes(req, url);
-      if (url.pathname.startsWith('/api/')) return await proxyTraccar(req, url);
+      if (url.pathname.startsWith('/api/')) return await (config.modoLocal ? apiLocal(req, url) : proxyTraccar(req, url));
       return await estatico(url.pathname);
     } catch (err) {
       console.error(err);
@@ -243,6 +249,13 @@ const server = Bun.serve<WsData>({
   // Proxy WebSocket (posiciones en tiempo real) hacia Traccar
   websocket: {
     open(ws) {
+      if (config.modoLocal) {
+        // Sin Traccar: se envía el estado actual de la base de datos y se refresca cada 30 s
+        const enviar = () => snapshotSocket().then((m) => ws.readyState === 1 && ws.send(m), (e) => console.error(e));
+        enviar();
+        ws.data.timer = setInterval(enviar, 30_000);
+        return;
+      }
       const target = config.traccarUrl.replace(/^http/, 'ws') + ws.data.path;
       const up = new WebSocket(target, { headers: ws.data.cookie ? { Cookie: ws.data.cookie } : undefined } as never);
       ws.data.upstream = up;
@@ -252,14 +265,16 @@ const server = Bun.serve<WsData>({
       up.onerror = () => ws.close();
     },
     message(ws, msg) {
+      if (config.modoLocal) return;
       const up = ws.data.upstream;
       if (up?.readyState === WebSocket.OPEN) up.send(msg);
       else ws.data.queue.push(msg);
     },
     close(ws) {
+      if (ws.data.timer) clearInterval(ws.data.timer);
       ws.data.upstream?.close();
     },
   },
 });
 
-console.log(`Servidor en http://localhost:${server.port}  (Traccar: ${config.traccarUrl})`);
+console.log(`Servidor en http://localhost:${server.port}  (${config.modoLocal ? 'MODO LOCAL: datos de la base de datos, sin login' : `Traccar: ${config.traccarUrl}`})`);

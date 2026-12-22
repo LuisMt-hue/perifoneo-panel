@@ -4,18 +4,22 @@ import {
   Calendar03Icon,
   CheckmarkCircle02Icon,
   Download01Icon,
+  Settings02Icon,
   Loading03Icon,
   UserIcon,
 } from '@hugeicons/core-free-icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
+import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DateRangePicker } from '@/components/date-range-picker';
 import { SearchInput } from '@/components/search-input';
 import { cn } from '@/lib/utils';
+import { formatearDuracion } from '@/shared/utils/formato';
 import { useReporteIndividual } from '../hooks/useReporteIndividual';
 import { PasoCard } from './PasoCard';
 import { EmptyMessage } from './EmptyMessage';
@@ -43,12 +47,9 @@ export function ReporteIndividualTab() {
   );
   const selectedDevice = dispositivos.find((d) => d.id === config.deviceId);
 
-  const horasSeleccionadas =
-    Math.round(
-      diasDisponibles
-        .filter((d) => config.diasSeleccionados.includes(d.dayStr))
-        .reduce((acc, d) => acc + d.totalHours, 0) * 10
-    ) / 10;
+  const tiempoSeleccionado = formatearDuracion(
+    diasDisponibles.filter((d) => config.diasSeleccionados.includes(d.dayStr)).reduce((acc, d) => acc + d.totalMinutes, 0)
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -129,14 +130,34 @@ export function ReporteIndividualTab() {
             />
           </PasoCard>
 
+          <PasoCard n={3} icon={Settings02Icon} titulo="Contenido del informe">
+            <Field orientation="horizontal" className="rounded-lg border p-3">
+              <FieldContent>
+                <FieldLabel htmlFor="incluir-resumen">Tablas de resumen</FieldLabel>
+                <FieldDescription>
+                  {config.incluirResumen
+                    ? 'Se incluyen el resumen total del periodo y el resumen por día'
+                    : 'Sin tablas de resumen: solo datos del conductor, zona y mapas'}
+                </FieldDescription>
+              </FieldContent>
+              <Switch
+                id="incluir-resumen"
+                checked={config.incluirResumen}
+                onCheckedChange={(v) => setConfig((prev) => ({ ...prev, incluirResumen: v }))}
+              />
+            </Field>
+            <p className="text-2xs text-muted-foreground">
+              La imagen de la zona se añade sola según el sector asignado al perifoneador (o la vista general de su distrito).
+            </p>
+          </PasoCard>
         </div>
 
         <div className="lg:col-span-7">
           <PasoCard
-            n={3}
+            n={4}
             icon={CheckmarkCircle02Icon}
             titulo="Días trabajados a incluir en el informe"
-            descripcion="Se incluyen todos los días que marques; cada hoja del informe lleva 4 mapas"
+            descripcion="Se incluyen todos los días que marques; cada hoja del informe lleva un mapa"
             accion={
               diasDisponibles.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={seleccionarTodosLosDias}>
@@ -155,7 +176,7 @@ export function ReporteIndividualTab() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Horas totales:</span>{' '}
-                    <span className="font-bold text-primary">{horasSeleccionadas} h</span>
+                    <span className="font-bold text-primary">{tiempoSeleccionado}</span>
                   </div>
                 </>
               )
@@ -173,9 +194,10 @@ export function ReporteIndividualTab() {
                   <TableRow>
                     <TableHead className="w-8" />
                     <TableHead>Día</TableHead>
-                    <TableHead>Mañana (00–12h)</TableHead>
-                    <TableHead>Tarde (12–24h)</TableHead>
-                    <TableHead className="text-right">Total día</TableHead>
+                    <TableHead className="text-right">Viajes</TableHead>
+                    <TableHead className="text-right">Tiempo</TableHead>
+                    <TableHead className="text-right">Km</TableHead>
+                    <TableHead className="text-right">Vel. media</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -195,22 +217,10 @@ export function ReporteIndividualTab() {
                           <p className="font-bold">{dia.date}</p>
                           <p className="text-2xs text-muted-foreground">{dia.dayStr}</p>
                         </TableCell>
-                        <TableCell>
-                          <p className="font-medium text-primary">{dia.manana.active ? dia.manana.interval : '-'}</p>
-                          <p className="text-2xs text-muted-foreground">
-                            {dia.manana.active ? `${dia.manana.hours}h | ${dia.manana.km}km` : 'Sin actividad'}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          <p className="font-medium text-warning">{dia.tarde.active ? dia.tarde.interval : '-'}</p>
-                          <p className="text-2xs text-muted-foreground">
-                            {dia.tarde.active ? `${dia.tarde.hours}h | ${dia.tarde.km}km` : 'Sin actividad'}
-                          </p>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <p className="font-bold">{dia.totalHours} h</p>
-                          <p className="text-2xs text-muted-foreground">{dia.totalKm} km</p>
-                        </TableCell>
+                        <TableCell className="text-right">{dia.viajes}</TableCell>
+                        <TableCell className="text-right font-bold">{formatearDuracion(dia.totalMinutes)}</TableCell>
+                        <TableCell className="text-right">{dia.totalKm} km</TableCell>
+                        <TableCell className="text-right">{dia.avgKmh} km/h</TableCell>
                       </TableRow>
                     );
                   })}

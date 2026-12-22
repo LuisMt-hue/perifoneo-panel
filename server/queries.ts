@@ -17,6 +17,7 @@ export interface Dispositivo {
   uniqueId: string;
   phone: string;
   model: string;
+  attributes?: Record<string, unknown>;
 }
 
 export interface Viaje {
@@ -33,12 +34,18 @@ const toSql = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T
 
 export async function getDispositivo(deviceId: number): Promise<Dispositivo | null> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    'SELECT id, name, uniqueid, phone, model FROM tc_devices WHERE id = ?',
+    'SELECT id, name, uniqueid, phone, model, attributes FROM tc_devices WHERE id = ?',
     [deviceId],
   );
   const r = rows[0];
   if (!r) return null;
-  return { id: r.id, name: r.name, uniqueId: r.uniqueid, phone: r.phone ?? '', model: r.model ?? '' };
+  let attributes: Record<string, unknown> = {};
+  try {
+    attributes = r.attributes ? JSON.parse(r.attributes) : {};
+  } catch {
+    // atributos inválidos: se ignoran
+  }
+  return { id: r.id, name: r.name, uniqueId: r.uniqueid, phone: r.phone ?? '', model: r.model ?? '', attributes };
 }
 
 /**
@@ -69,6 +76,9 @@ export async function getPuntos(deviceId: number, fromMs: number, toMsExcl: numb
 }
 
 const MIN_PARKING_MS = 5 * 60 * 1000; // igual que Traccar (tripMinimalParkingDuration)
+// Algunos equipos reportan speed = 0 y motion = false aunque el odómetro avanza: el tramo se considera
+// en movimiento si la velocidad implícita (Δodómetro / Δt) supera este umbral (por encima del ruido del GPS parado).
+const MIN_IMPLICIT_KMH = 3;
 
 /**
  * Detecta viajes como Traccar: tramos con `motion` true; un tramo solo se cierra
@@ -105,8 +115,14 @@ export function calcularViajes(pts: Punto[]): Viaje[] {
     // Corta el viaje si hay un hueco de datos largo o si cruza la medianoche peruana
     // (el reporte es por día; Traccar también recortaba por el rango pedido).
     if (ini >= 0 && (p.t - pts[ult].t >= MIN_PARKING_MS || dia(p.t) !== dia(pts[ult].t))) cerrar();
-    if (p.motion) {
-      if (ini < 0) ini = i;
+    // Tramo (i-1 → i) en movimiento según el odómetro, aunque el equipo no marque `motion`
+    const prev = pts[i - 1];
+    const dt = prev ? p.t - prev.t : 0;
+    const implicito =
+      !p.motion && prev && dt > 0 && dt < MIN_PARKING_MS && p.td != null && prev.td != null &&
+      ((p.td - prev.td) / dt) * 3600 >= MIN_IMPLICIT_KMH;
+    if (p.motion || implicito) {
+      if (ini < 0) ini = implicito ? i - 1 : i;
       ult = i;
       if (p.speedKmh > maxKmh) maxKmh = p.speedKmh;
     } else if (ini >= 0 && p.t - pts[ult].t >= MIN_PARKING_MS) {
@@ -117,22 +133,6 @@ export function calcularViajes(pts: Punto[]): Viaje[] {
   return viajes;
 }
 
-/** Motivos por los que el informe «General» excluye un viaje. */
-export type MotivoExclusion = 'distancia' | 'duracion' | 'lento' | 'rapido';
-
-/**
- * Criterios anti-engaño del informe «General» (umbrales en `config.filtros`).
- * Devuelve el motivo de exclusión, o `null` si el viaje es válido. «Velocidad media» = km del viaje / duración.
- */
-export function clasificarViaje(v: Viaje): MotivoExclusion | null {
-  const f = config.filtros;
-  if (v.distM / 1000 < f.minKm) return 'distancia';
-  if (v.durMs / 60000 < f.minMin) return 'duracion';
-  if (v.avgKmh < f.minKmh) return 'lento';
-  if (v.avgKmh > f.maxKmh) return 'rapido';
-  return null;
-}
-
 /** Nombre del grupo de Traccar al que pertenece el dispositivo (o null). */
 export async function getNombreGrupo(deviceId: number): Promise<string | null> {
   const [rows] = await pool.query<RowDataPacket[]>(
@@ -140,4 +140,57 @@ export async function getNombreGrupo(deviceId: number): Promise<string | null> {
     [deviceId],
   );
   return rows[0]?.name ?? null;
+}
+
+export interface Geocerca {
+  nombre: string;
+  color: string; // #RRGGBB
+  /** Vértices [lat, lon]; en CIRCLE, solo el centro. */
+  puntos: [number, number][];
+  cerrada: boolean; // POLYGON/CIRCLE sí, LINESTRING (polilínea) no
+  radioM?: number;
+}
+
+/** Interpreta el WKT de Traccar: POLYGON ((lat lon, ...)), LINESTRING (lat lon, ...) o CIRCLE (lat lon, radio). */
+export function parsearArea(area: string): Omit<Geocerca, 'nombre' | 'color'> | null {
+  const tipo = area.trim().split(/\s*\(/)[0].toUpperCase();
+  const nums = (s: string) => s.split(',').map((par) => par.trim().split(/\s+/).map(Number)).filter((v) => v.length >= 2 && v.every(Number.isFinite));
+  const dentro = area.slice(area.indexOf('(')).replace(/[()]/g, '');
+  if (tipo === 'CIRCLE') {
+    const [c] = nums(dentro);
+    return c && c[2] > 0 ? { puntos: [[c[0], c[1]]], cerrada: true, radioM: c[2] } : null;
+  }
+  const pts = nums(dentro).map((v) => [v[0], v[1]] as [number, number]);
+  if (pts.length < 2) return null;
+  return { puntos: pts, cerrada: tipo === 'POLYGON' };
+}
+
+/**
+ * Geocercas (zonas) asignadas a un dispositivo, para marcarlas en sus mapas: las vinculadas en Traccar
+ * (tc_device_geofence) y las nombradas en el atributo «geocerca» del dispositivo (p. ej. "E2" o "E2, E3").
+ */
+export async function getGeocercasDispositivo(device: Dispositivo): Promise<Geocerca[]> {
+  const nombres = String(device.attributes?.geocerca ?? device.attributes?.geocercas ?? '')
+    .split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT DISTINCT g.id, g.name, g.area, g.attributes FROM tc_geofences g
+      WHERE g.id IN (SELECT geofenceid FROM tc_device_geofence WHERE deviceid = ?)
+         ${nombres.length ? 'OR g.name IN (?)' : ''}
+      ORDER BY g.name`,
+    nombres.length ? [device.id, nombres] : [device.id],
+  );
+  const out: Geocerca[] = [];
+  for (const r of rows) {
+    const forma = parsearArea(String(r.area ?? ''));
+    if (!forma) continue;
+    let color = '#2563eb';
+    try {
+      const c = String(JSON.parse(r.attributes || '{}').color ?? '');
+      if (/^#[0-9a-f]{6}/i.test(c)) color = c.slice(0, 7);
+    } catch {
+      // atributos inválidos: color por defecto
+    }
+    out.push({ nombre: r.name, color, ...forma });
+  }
+  return out;
 }

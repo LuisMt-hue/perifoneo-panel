@@ -5,10 +5,11 @@ import {
   CheckmarkCircle02Icon,
   Clock01Icon,
   Download01Icon,
-  FilterIcon,
+  InformationCircleIcon,
   Loading03Icon,
   Route01Icon,
   UserGroupIcon,
+  Xls01Icon,
 } from '@hugeicons/core-free-icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -17,11 +18,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DateRangePicker } from '@/components/date-range-picker';
 import { StatCard } from '@/components/stat-card';
+import { formatearDuracion } from '@/shared/utils/formato';
 import { useReporteGeneral } from '../hooks/useReporteGeneral';
 import { PasoCard } from './PasoCard';
 import { EmptyMessage } from './EmptyMessage';
 
-/** Informe General: todos los perifoneadores con los criterios anti-engaño aplicados. */
+/** Informe General: todos los perifoneadores, con los viajes de Traccar. */
 export function ReporteGeneralTab() {
   const g = useReporteGeneral();
   const c = g.criterios;
@@ -29,6 +31,10 @@ export function ReporteGeneralTab() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-end gap-3">
+        <Button variant="outline" onClick={g.descargarExcel} disabled={g.cargando || g.incluidas.length === 0}>
+          <HugeiconsIcon icon={Xls01Icon} />
+          Descargar ranking (.xlsx)
+        </Button>
         <Button onClick={g.generar} disabled={g.generando || g.incluidas.length === 0}>
           <HugeiconsIcon icon={g.generando ? Loading03Icon : Download01Icon} className={g.generando ? 'animate-spin' : ''} />
           {g.generando ? 'Generando informe...' : 'Descargar informe general (.docx)'}
@@ -50,33 +56,33 @@ export function ReporteGeneralTab() {
 
           <PasoCard
             n={2}
-            icon={FilterIcon}
-            titulo="Criterios de filtrado"
-            descripcion="Un viaje no se cuenta si cumple alguno. Se detallan en la primera hoja del informe."
+            icon={InformationCircleIcon}
+            titulo="Origen de los datos"
+            descripcion="Se explica también en la primera hoja del informe."
           >
-            {c ? (
-              <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
-                <li>Distancia del viaje menor a {c.minKm} km</li>
-                <li>Duración del viaje menor a {c.minMin} min</li>
-                <li>Velocidad media menor a {c.minKmh} km/h</li>
-                <li>Velocidad media mayor a {c.maxKmh} km/h</li>
-                <li>Posiciones GPS con precisión peor a {c.maxAccuracyM} m se descartan</li>
+            <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
+              <li>Viajes, tiempo y km son los de Traccar (Informes &gt; Viajes)</li>
+              <li>Los tramos de 2 h o más sin datos del equipo no cuentan como tiempo</li>
+              <li>Velocidad media = km totales ÷ tiempo en movimiento</li>
+              {c ? (
                 <li className="list-none pl-0 pt-1 text-foreground">
                   <HugeiconsIcon icon={Alert02Icon} className="mr-1 inline size-3.5 text-amber-500" />
-                  Alerta si un día supera {c.alertaMaxHorasDia} h en movimiento (no excluye datos)
+                  Alerta si un día supera {c.alertaMaxHorasDia} h en movimiento
                 </li>
-              </ul>
-            ) : (
-              <EmptyMessage loading={g.cargando}>Cargando criterios...</EmptyMessage>
-            )}
+              ) : (
+                <li className="list-none pl-0">
+                  <EmptyMessage loading={g.cargando}>Cargando...</EmptyMessage>
+                </li>
+              )}
+            </ul>
           </PasoCard>
         </div>
 
         <div className="flex flex-col gap-5 lg:col-span-8">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard icon={UserGroupIcon} label="Personas" value={String(g.incluidas.length)} hint={`de ${g.personas.length}`} />
-            <StatCard icon={Clock01Icon} label="Horas totales" value={g.total.horas.toFixed(1)} />
-            <StatCard icon={Route01Icon} label="Km totales" value={g.total.km.toFixed(1)} />
+            <StatCard icon={Clock01Icon} label="Horas totales" value={formatearDuracion(g.total.minutos)} />
+            <StatCard icon={Route01Icon} label="Km totales" value={g.total.km.toFixed(1)} hint={`${g.total.avgKmh.toFixed(1)} km/h · ${g.total.viajes} viajes`} />
             <StatCard icon={Alert02Icon} label="Días con alerta" value={String(g.total.alertas)} />
           </div>
 
@@ -84,13 +90,12 @@ export function ReporteGeneralTab() {
             n={3}
             icon={CheckmarkCircle02Icon}
             titulo="Perifoneadores a incluir en el informe"
-            descripcion="Entran todos con actividad en el periodo. En el .docx aparecen en orden aleatorio; aquí se listan por nombre."
+            descripcion="Entran todos con actividad en el periodo. Se listan y aparecen en el .docx ordenados por base y apellido."
             pie={
               g.personas.length > 0 && (
                 <>
                   <span className="text-muted-foreground">
-                    {g.total.dias} mapas en {g.paginasDetalle} hojas de detalle · excluido: {g.total.excluidoViajes} viajes ·{' '}
-                    {g.total.excluidoKm.toFixed(1)} km
+                    {g.total.dias} mapas en {g.paginasDetalle} hojas de detalle
                   </span>
                   <span className="font-bold">
                     {g.incluidas.length} / {g.personas.length}
@@ -100,7 +105,7 @@ export function ReporteGeneralTab() {
             }
           >
             {g.cargando ? (
-              <EmptyMessage loading>Calculando recorridos de todos los perifoneadores...</EmptyMessage>
+              <EmptyMessage loading>Calculando recorridos de todos los perifoneadores... en rangos largos puede tardar más de un minuto la primera vez.</EmptyMessage>
             ) : g.errorResumen ? (
               <EmptyMessage icon>No se pudo cargar el resumen general.</EmptyMessage>
             ) : g.personas.length === 0 ? (
@@ -113,9 +118,10 @@ export function ReporteGeneralTab() {
                     <TableHead>Nombres y apellidos</TableHead>
                     <TableHead>Zona</TableHead>
                     <TableHead className="text-right">Días</TableHead>
-                    <TableHead className="text-right">Horas</TableHead>
+                    <TableHead className="text-right">Viajes</TableHead>
+                    <TableHead className="text-right">Tiempo</TableHead>
                     <TableHead className="text-right">Km</TableHead>
-                    <TableHead className="text-right">Excluido</TableHead>
+                    <TableHead className="text-right">Vel. media</TableHead>
                     <TableHead className="text-right">Alertas</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -143,11 +149,10 @@ export function ReporteGeneralTab() {
                         </TableCell>
                         <TableCell className="text-muted-foreground">{p.zona}</TableCell>
                         <TableCell className="text-right">{sinActividad ? '-' : p.dias}</TableCell>
-                        <TableCell className="text-right">{sinActividad ? '-' : p.horas.toFixed(1)}</TableCell>
+                        <TableCell className="text-right">{sinActividad ? '-' : p.viajes}</TableCell>
+                        <TableCell className="text-right">{sinActividad ? '-' : formatearDuracion(p.minutos)}</TableCell>
                         <TableCell className="text-right">{sinActividad ? '-' : p.km.toFixed(1)}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">
-                          {p.excluidos.viajes ? `${p.excluidos.viajes} · ${p.excluidos.km.toFixed(1)} km` : '-'}
-                        </TableCell>
+                        <TableCell className="text-right">{sinActividad ? '-' : `${p.avgKmh.toFixed(1)} km/h`}</TableCell>
                         <TableCell className="text-right">
                           {p.alertas > 0 ? (
                             <Badge variant="outline" className="border-amber-500 text-amber-600">
@@ -168,9 +173,10 @@ export function ReporteGeneralTab() {
                       TOTAL
                     </TableCell>
                     <TableCell className="text-right font-bold">{g.total.dias}</TableCell>
-                    <TableCell className="text-right font-bold">{g.total.horas.toFixed(1)}</TableCell>
+                    <TableCell className="text-right font-bold">{g.total.viajes}</TableCell>
+                    <TableCell className="text-right font-bold">{formatearDuracion(g.total.minutos)}</TableCell>
                     <TableCell className="text-right font-bold">{g.total.km.toFixed(1)}</TableCell>
-                    <TableCell className="text-right font-bold">{g.total.excluidoKm.toFixed(1)} km</TableCell>
+                    <TableCell className="text-right font-bold">{g.total.avgKmh.toFixed(1)} km/h</TableCell>
                     <TableCell className="text-right font-bold">{g.total.alertas}</TableCell>
                   </TableRow>
                 </TableFooter>
