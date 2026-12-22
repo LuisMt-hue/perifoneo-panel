@@ -8,6 +8,7 @@ const TTL = 60_000;
  * el dispositivo (Traccar solo devuelve los dispositivos que el usuario puede ver).
  */
 export async function puedeVerDispositivo(authHeader: string | null, deviceId: number): Promise<boolean> {
+  if (config.modoLocal) return true;
   if (!authHeader?.startsWith('Bearer ')) return false;
   const key = `${authHeader}|${deviceId}`;
   if ((cache.get(key) ?? 0) > Date.now()) return true;

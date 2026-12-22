@@ -1,20 +1,17 @@
 # MySQL local con copia de la BD de Traccar (solo lectura para reportes).
-# El dump en ./init se importa automáticamente SOLO la primera vez
-# (cuando el volumen está vacío).
+# Imagen construida desde db/image/Containerfile con el último backup incluido:
+#   cp db/init/<ultimo>.sql.gz db/image/traccar.sql.gz
+#   podman build -t localhost/mysql-traccar:<fecha> -f db/image/Containerfile db/image
+# El dump se importa SOLO la primera vez (cuando el volumen está vacío).
 services:
   mysql-traccar:
-    image: docker.io/library/mysql:9.7   # misma versión que el servidor (9.7.2)
+    image: localhost/mysql-traccar:2026-12-07
     container_name: mysql-traccar
     restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: local
-      MYSQL_DATABASE: traccar
-      MYSQL_USER: reportes
-      MYSQL_PASSWORD: reportes
     ports:
       - "127.0.0.1:3307:3306"
     volumes:
-      - mysql-traccar-data:/var/lib/mysql
-      - ./init:/docker-entrypoint-initdb.d:ro,Z
+      - mysql-traccar-2026-12-07:/var/lib/mysql
 volumes:
-  mysql-traccar-data:
+  mysql-traccar-2026-12-07:
+    external: true

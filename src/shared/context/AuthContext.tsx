@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import type { Usuario, AuthContextType } from '../types/auth.types';
 import { tokenStorage, onSessionExpired } from '../services/tokenStorage';
-import { verificarSesionTraccar, logoutTraccar } from '../services/traccarAuth';
+import { verificarSesionTraccar, logoutTraccar, obtenerSesionLocal } from '../services/traccarAuth';
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
@@ -19,12 +19,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => tokenStorage.getToken());
   const [user, setUser] = useState<Usuario | null>(() => tokenStorage.getUser());
   const [sessionExpiredFlag, setSessionExpiredFlag] = useState(false);
+  const [comprobada, setComprobada] = useState(false);
 
   // Verificar la sesión con el backend de Traccar al montar la aplicación
   useEffect(() => {
     let activo = true;
 
     const comprobarSesion = async () => {
+      // Modo local (servidor sin Traccar): entrar sin login
+      const local = await obtenerSesionLocal();
+      if (!activo) return;
+      if (local) {
+        tokenStorage.setSession(local.token, local.user);
+        setToken(local.token);
+        setUser(local.user);
+        setComprobada(true);
+        return;
+      }
+
       // Si hay datos locales o cookies de sesión previas, validar contra Traccar
       if (tokenStorage.getUser() || tokenStorage.getToken()) {
         const usuarioTraccar = await verificarSesionTraccar();
@@ -40,6 +52,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setUser(null);
         }
       }
+      setComprobada(true);
     };
 
     comprobarSesion();
@@ -84,6 +97,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }),
     [user, token, sessionExpiredFlag]
   );
+
+  // No renderizar rutas hasta saber si hay sesión (evita el salto a /login en modo local)
+  if (!comprobada) return null;
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

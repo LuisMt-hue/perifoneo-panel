@@ -83,7 +83,8 @@ export function conectarSocketTraccar(handlers: SocketHandlers): () => void {
     try {
       let socketUrl: string;
 
-      const traccarEnv = import.meta.env.VITE_TRACCAR_URL as string | undefined;
+      // En modo local el socket lo sirve el propio servidor (mismo origen)
+      const traccarEnv = import.meta.env.VITE_MODO_LOCAL ? undefined : (import.meta.env.VITE_TRACCAR_URL as string | undefined);
       if (traccarEnv && (traccarEnv.startsWith('http://') || traccarEnv.startsWith('https://'))) {
         try {
           const u = new URL(traccarEnv);

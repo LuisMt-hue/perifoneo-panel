@@ -158,6 +158,21 @@ export async function verificarSesionTraccar(): Promise<Usuario | null> {
 }
 
 /**
+ * Modo local del servidor (sin Traccar): `GET /api/session` devuelve un usuario con
+ * `attributes.modoLocal`, y el panel entra directamente sin pedir credenciales.
+ */
+export async function obtenerSesionLocal(): Promise<LoginResultado | null> {
+  try {
+    const res = await fetch('/api/session', { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const u = (await res.json()) as TraccarUserResponse;
+    return u.attributes?.modoLocal ? { user: mapearUsuarioTraccar(u), token: 'local' } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Cierra la sesión activa en el servidor de Traccar (`DELETE /api/session`).
  */
 export async function logoutTraccar(): Promise<void> {

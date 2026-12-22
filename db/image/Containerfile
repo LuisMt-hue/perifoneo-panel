@@ -1,0 +1,8 @@
+# MySQL 9.7 con el último backup de Traccar incluido.
+# El dump se importa automáticamente la primera vez que arranca con un volumen vacío.
+FROM docker.io/library/mysql:9.7
+ENV MYSQL_DATABASE=traccar \
+    MYSQL_USER=reportes \
+    MYSQL_PASSWORD=reportes \
+    MYSQL_ROOT_PASSWORD=local
+COPY traccar.sql.gz /docker-entrypoint-initdb.d/traccar.sql.gz
