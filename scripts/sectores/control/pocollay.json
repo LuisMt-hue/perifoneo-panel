@@ -1,0 +1,83 @@
+{
+ "puntos": [
+  {
+   "nombre": "Grohman x Basadre y Forero",
+   "pixel": [
+    380,
+    1012
+   ],
+   "calles": [
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ],
+    [
+     "Avenida Basadre y Forero"
+    ]
+   ]
+  },
+  {
+   "nombre": "Los Productores x Hermanos Reynoso",
+   "pixel": [
+    469,
+    650
+   ],
+   "calles": [
+    [
+     "Avenida Los Productores"
+    ],
+    [
+     "Calle Hermanos Reynoso"
+    ]
+   ]
+  },
+  {
+   "nombre": "Los Jades x Collpa",
+   "pixel": [
+    739,
+    946
+   ],
+   "calles": [
+    [
+     "Avenida Los Jades"
+    ],
+    [
+     "Avenida Collpa"
+    ]
+   ]
+  },
+  {
+   "nombre": "Celestino Vargas x Basadre y Forero",
+   "pixel": [
+    302,
+    919
+   ],
+   "calles": [
+    [
+     "Avenida Celestino Vargas",
+     "Celestino Vargas"
+    ],
+    [
+     "Avenida Basadre y Forero"
+    ]
+   ]
+  },
+  {
+   "nombre": "Hermanos Reynoso x Celestino Vargas",
+   "pixel": [
+    549,
+    737
+   ],
+   "calles": [
+    [
+     "Calle Hermanos Reynoso"
+    ],
+    [
+     "Avenida Celestino Vargas",
+     "Celestino Vargas"
+    ]
+   ]
+  }
+ ]
+}

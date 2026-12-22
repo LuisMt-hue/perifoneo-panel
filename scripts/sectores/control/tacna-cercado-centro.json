@@ -1,0 +1,153 @@
+{
+ "puntos": [
+  {
+   "nombre": "Pinto x Basadre",
+   "pixel": [
+    1092,
+    638
+   ],
+   "calles": [
+    [
+     "Avenida Gustavo Pinto",
+     "Avenida Prolongación Pinto"
+    ],
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ]
+   ],
+   "cerca": [
+    -18.0124,
+    -70.2357
+   ]
+  },
+  {
+   "nombre": "Pinto x Bolognesi",
+   "pixel": [
+    1007,
+    506
+   ],
+   "calles": [
+    [
+     "Avenida Gustavo Pinto",
+     "Avenida Prolongación Pinto"
+    ],
+    [
+     "Avenida Francisco Bolognesi",
+     "Calle Francisco Bolognesi",
+     "Alameda Bolognesi"
+    ]
+   ]
+  },
+  {
+   "nombre": "BasadreForero x Grohman",
+   "pixel": [
+    1252,
+    511
+   ],
+   "calles": [
+    [
+     "Avenida Basadre y Forero"
+    ],
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ]
+   ]
+  },
+  {
+   "nombre": "Melendez x Industrial",
+   "pixel": [
+    593,
+    367
+   ],
+   "calles": [
+    [
+     "Avenida Patricio Meléndez",
+     "Patricio Meléndez"
+    ],
+    [
+     "Avenida Industrial"
+    ]
+   ]
+  },
+  {
+   "nombre": "Melendez x Leguia",
+   "pixel": [
+    730,
+    526
+   ],
+   "calles": [
+    [
+     "Avenida Patricio Meléndez",
+     "Patricio Meléndez"
+    ],
+    [
+     "Avenida Augusto Bernardino Leguía",
+     "Calle Augusto Bernardino Leguía"
+    ]
+   ]
+  },
+  {
+   "nombre": "Albarracin x Grohman",
+   "pixel": [
+    975,
+    810
+   ],
+   "calles": [
+    [
+     "Avenida Gregorio Albarracín",
+     "Calle Gregorio Albarracín",
+     "Coronel Gregorio Albarracín",
+     "Gregorio Albarracín"
+    ],
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ]
+   ],
+   "cerca": [
+    -18.0184,
+    -70.24
+   ]
+  },
+  {
+   "nombre": "BasadreForero x Bolognesi",
+   "pixel": [
+    1159,
+    401
+   ],
+   "calles": [
+    [
+     "Avenida Basadre y Forero"
+    ],
+    [
+     "Avenida Francisco Bolognesi",
+     "Calle Francisco Bolognesi",
+     "Alameda Bolognesi"
+    ]
+   ]
+  },
+  {
+   "nombre": "Ejercito x Grohman",
+   "pixel": [
+    455,
+    880
+   ],
+   "calles": [
+    [
+     "Avenida Ejército",
+     "Calle Ejército"
+    ],
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ]
+   ]
+  }
+ ]
+}

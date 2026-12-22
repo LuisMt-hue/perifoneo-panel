@@ -1,0 +1,110 @@
+{
+ "puntos": [
+  {
+   "nombre": "Ovalo Cusco",
+   "pixel": [
+    1405,
+    30
+   ],
+   "calles": [
+    [
+     "Óvalo Cusco"
+    ],
+    [
+     "Óvalo Cusco"
+    ]
+   ],
+   "cerca": [
+    -18.0278,
+    -70.2511
+   ]
+  },
+  {
+   "nombre": "Ovalo Cristo Rey",
+   "pixel": [
+    1094,
+    132
+   ],
+   "calles": [
+    [
+     "Óvalo Cristo Rey"
+    ],
+    [
+     "Óvalo Cristo Rey"
+    ]
+   ],
+   "cerca": [
+    -18.0327,
+    -70.2664
+   ]
+  },
+  {
+   "nombre": "Ovalo Tarapaca",
+   "pixel": [
+    1022,
+    238
+   ],
+   "calles": [
+    [
+     "Óvalo Taparacá"
+    ],
+    [
+     "Óvalo Taparacá"
+    ]
+   ],
+   "cerca": [
+    -18.0375,
+    -70.2699
+   ]
+  },
+  {
+   "nombre": "Ovalo La Cultura",
+   "pixel": [
+    1284,
+    503
+   ],
+   "calles": [
+    [
+     "Óvalo La Cultura"
+    ],
+    [
+     "Óvalo La Cultura"
+    ]
+   ],
+   "cerca": [
+    -18.0503,
+    -70.2568
+   ]
+  },
+  {
+   "nombre": "Ovalo Los Molles",
+   "pixel": [
+    1378,
+    795
+   ],
+   "calles": [
+    [
+     "Óvalo Los Molles"
+    ],
+    [
+     "Óvalo Los Molles"
+    ]
+   ],
+   "cerca": [
+    -18.0643,
+    -70.252
+   ]
+  },
+  {
+   "nombre": "Ovalo Habitat",
+   "pixel": [
+    563,
+    934
+   ],
+   "mundo": [
+    -18.0713,
+    -70.29323
+   ]
+  }
+ ]
+}

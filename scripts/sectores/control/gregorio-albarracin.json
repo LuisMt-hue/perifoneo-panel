@@ -1,0 +1,127 @@
+{
+ "puntos": [
+  {
+   "nombre": "Humboldt x Violetas",
+   "pixel": [
+    1165,
+    394
+   ],
+   "calles": [
+    [
+     "Avenida Alexander von Humboldt"
+    ],
+    [
+     "Avenida Las Violetas",
+     "Las Violetas"
+    ]
+   ]
+  },
+  {
+   "nombre": "Municipal x Bohemia",
+   "pixel": [
+    1097,
+    500
+   ],
+   "calles": [
+    [
+     "Avenida Municipal",
+     "Prolongación Avenida Municipal"
+    ],
+    [
+     "Avenida Bohemia Tacneña"
+    ]
+   ]
+  },
+  {
+   "nombre": "Soberania x Cruz Guerra",
+   "pixel": [
+    1135,
+    799
+   ],
+   "calles": [
+    [
+     "Avenida Soberanía Nacional"
+    ],
+    [
+     "Avenida Soldado José Cruz Guerra"
+    ]
+   ]
+  },
+  {
+   "nombre": "Molles x Cruz Guerra",
+   "pixel": [
+    1014,
+    809
+   ],
+   "calles": [
+    [
+     "Avenida Los Molles"
+    ],
+    [
+     "Avenida Soldado José Cruz Guerra"
+    ]
+   ]
+  },
+  {
+   "nombre": "Soberania x Condor",
+   "pixel": [
+    1127,
+    728
+   ],
+   "calles": [
+    [
+     "Avenida Soberanía Nacional"
+    ],
+    [
+     "Avenida Soldado Estanislao Cóndor"
+    ]
+   ]
+  },
+  {
+   "nombre": "Albarracin x Quiterio",
+   "pixel": [
+    897,
+    963
+   ],
+   "calles": [
+    [
+     "Avenida Gregorio Albarracín"
+    ],
+    [
+     "Avenida Soldado Quiterio Gallardo"
+    ]
+   ]
+  },
+  {
+   "nombre": "Diaz x Quiterio",
+   "pixel": [
+    771,
+    926
+   ],
+   "calles": [
+    [
+     "Avenida José Díaz",
+     "Calle Coronel José Díaz"
+    ],
+    [
+     "Avenida Soldado Quiterio Gallardo"
+    ]
+   ]
+  },
+  {
+   "nombre": "Molles x Mercado",
+   "pixel": [
+    1018,
+    880
+   ],
+   "calles": [
+    [
+     "Avenida Los Molles"
+    ],
+    [
+     "Avenida Comandante José Manuel Mercado"
+    ]
+   ]
+  }
+ ]
+}

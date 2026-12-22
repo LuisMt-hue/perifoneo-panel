@@ -1,0 +1,104 @@
+{
+ "puntos": [
+  {
+   "nombre": "Cuadros x Internacional",
+   "pixel": [
+    328,
+    1002
+   ],
+   "calles": [
+    [
+     "Avenida Manuel Cuadros"
+    ],
+    [
+     "Avenida Internacional"
+    ]
+   ]
+  },
+  {
+   "nombre": "Cuadros x El Sol",
+   "pixel": [
+    505,
+    1241
+   ],
+   "calles": [
+    [
+     "Avenida Manuel Cuadros"
+    ],
+    [
+     "Avenida El Sol",
+     "Calle El Sol"
+    ]
+   ]
+  },
+  {
+   "nombre": "Necochea x Precursores",
+   "pixel": [
+    719,
+    439
+   ],
+   "calles": [
+    [
+     "Mariano Necochea",
+     "Calle Mariano Necochea",
+     "Avenida Mariano Necochea"
+    ],
+    [
+     "Avenida Los Precursores",
+     "Calle Los Precursores"
+    ]
+   ]
+  },
+  {
+   "nombre": "Internacional x Precursores",
+   "pixel": [
+    855,
+    632
+   ],
+   "calles": [
+    [
+     "Avenida Internacional"
+    ],
+    [
+     "Avenida Los Precursores",
+     "Calle Los Precursores"
+    ]
+   ]
+  },
+  {
+   "nombre": "Precursores x El Sol",
+   "pixel": [
+    1005,
+    845
+   ],
+   "calles": [
+    [
+     "Avenida Los Precursores",
+     "Calle Los Precursores"
+    ],
+    [
+     "Avenida El Sol",
+     "Calle El Sol"
+    ]
+   ]
+  },
+  {
+   "nombre": "Encinas x Necochea",
+   "pixel": [
+    997,
+    249
+   ],
+   "calles": [
+    [
+     "Calle José Antonio Encinas",
+     "Calle José Antonio Encinas Franco"
+    ],
+    [
+     "Mariano Necochea",
+     "Calle Mariano Necochea",
+     "Avenida Mariano Necochea"
+    ]
+   ]
+  }
+ ]
+}

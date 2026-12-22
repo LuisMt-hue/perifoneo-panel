@@ -1,0 +1,122 @@
+{
+ "puntos": [
+  {
+   "nombre": "Intiorko x Basadre",
+   "pixel": [
+    599,
+    876
+   ],
+   "calles": [
+    [
+     "Avenida Intiorko",
+     "Intiorko",
+     "Calle Intiorko"
+    ],
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ]
+   ]
+  },
+  {
+   "nombre": "Haiti x Internacional",
+   "pixel": [
+    971,
+    531
+   ],
+   "calles": [
+    [
+     "Calle Haití"
+    ],
+    [
+     "Avenida Internacional"
+    ]
+   ]
+  },
+  {
+   "nombre": "Gamboa x Basadre",
+   "pixel": [
+    699,
+    817
+   ],
+   "calles": [
+    [
+     "Calle Eduardo Pérez Gamboa",
+     "Calle Perez Gamboa"
+    ],
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ]
+   ]
+  },
+  {
+   "nombre": "Gamboa x Industrial",
+   "pixel": [
+    852,
+    1012
+   ],
+   "calles": [
+    [
+     "Calle Eduardo Pérez Gamboa",
+     "Calle Perez Gamboa"
+    ],
+    [
+     "Avenida Industrial"
+    ]
+   ]
+  },
+  {
+   "nombre": "Pinto x Industrial",
+   "pixel": [
+    1050,
+    953
+   ],
+   "calles": [
+    [
+     "Avenida Gustavo Pinto",
+     "Avenida Prolongación Pinto"
+    ],
+    [
+     "Avenida Industrial"
+    ]
+   ]
+  },
+  {
+   "nombre": "Pinto x Basadre",
+   "pixel": [
+    1049,
+    806
+   ],
+   "calles": [
+    [
+     "Avenida Gustavo Pinto",
+     "Avenida Prolongación Pinto"
+    ],
+    [
+     "Avenida Jorge Basadre Grohmann",
+     "Avenida Jorge Basadre Grohman",
+     "Jorge Basadre Grohman"
+    ]
+   ]
+  },
+  {
+   "nombre": "Haiti x Pinto",
+   "pixel": [
+    1089,
+    702
+   ],
+   "calles": [
+    [
+     "Calle Haití"
+    ],
+    [
+     "Avenida Gustavo Pinto",
+     "Avenida Prolongación Pinto"
+    ]
+   ]
+  }
+ ]
+}
